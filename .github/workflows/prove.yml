@@ -1,0 +1,36 @@
+# Le prove automatiche su una macchina di GitHub, a richiesta (Actions → Prove → Run workflow, oppure
+# `gh workflow run prove.yml -f sistema=windows-latest`). Servono a sapere se Tekna Lab gira anche fuori dal
+# PC su cui nasce: prima di tutto su Windows, per la prima beta. Non partono da sole: su Windows i minuti
+# di GitHub contano doppio.
+name: Prove
+
+on:
+  workflow_dispatch:
+    inputs:
+      sistema:
+        description: Su quale sistema
+        type: choice
+        options:
+          - windows-latest
+          - ubuntu-latest
+        default: windows-latest
+
+permissions:
+  contents: read
+
+jobs:
+  prove:
+    name: Prove su ${{ inputs.sistema }}
+    runs-on: ${{ inputs.sistema }}
+    timeout-minutes: 75
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - name: Ambiente (con OpenSim, il motore della scheda Muscoli)
+        run: uv sync --extra opensim
+      - name: Prove
+        run: uv run pytest -q -p no:cacheprovider -ra --durations=15

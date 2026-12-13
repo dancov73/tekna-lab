@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Tekna Lab
+GenericName=Analisi di video e sensori
+GenericName[en]=Video and sensor analysis
+Comment=Analisi 2D dello sprint da video e sensori
+Comment[en]=2D sprint analysis from video and sensors
+Exec=/opt/tekna-lab/tekna-lab %f
+Icon=tekna-lab
+Terminal=false
+Categories=AudioVideo;Video;
+MimeType=video/mp4;video/quicktime;video/x-matroska;video/x-msvideo;
+Keywords=sprint;video;analisi;atletica;biomeccanica;athletics;
+StartupNotify=true
+StartupWMClass=Tekna Lab

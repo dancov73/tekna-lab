@@ -1,0 +1,21 @@
+[project]
+name = "tva-acquisizione"
+version = "0.1.0"
+description = "Acquisitori dal vivo e orchestratore di sessione"
+requires-python = ">=3.12"
+license = "GPL-3.0-or-later"
+dependencies = [
+    "tva-core",
+    "tva-io",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tva_acquisizione"]
+
+[tool.uv.sources]
+tva-core = { workspace = true }
+tva-io = { workspace = true }

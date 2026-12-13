@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- L'icona di Tekna Lab per le misure piccole, fino a 24 punti: solo Lab, perché TEKNA non si leggerebbe. Le misure
+     più grandi usano tekna-videoanalisi.svg. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="24" height="24">
+  <rect width="1000" height="1000" rx="190" fill="#171717"/>
+  <g transform="translate(70 280.93) scale(0.48200)">
+  <path fill="#FF9900" d="M0 0H233V676H492V909H0Z"/>
+  <path fill="#088ADC" d="M532 628L832 108L1132 628Z"/>
+  <path fill="#088ADC" fill-rule="evenodd" d="M1217 0H1557A227.25 227.25 0 0 1 1557 454.5H1217Z
+    M1422.6 227.25A78 78 0 0 0 1578.6 227.25A78 78 0 0 0 1422.6 227.25Z"/>
+  <path fill="#FFFFFF" fill-rule="evenodd" d="M1217 454.5H1557A227.25 227.25 0 0 1 1557 909H1217Z
+    M1422.6 681.75A78 78 0 0 0 1578.6 681.75A78 78 0 0 0 1422.6 681.75Z"/>
+  </g>
+</svg>

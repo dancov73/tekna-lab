@@ -1,0 +1,86 @@
+# Workspace uv (§13 della sessione 01). La radice non è un pacchetto: raccoglie i
+# sei pacchetti e la configurazione comune. "tva" è un nome provvisorio.
+
+[project]
+name = "tva-workspace"
+version = "0.0.0"
+requires-python = ">=3.12"
+dependencies = ["tva-core", "tva-io", "tva-vision", "tva-acquisizione", "tva-modello", "tva-app"]
+
+# Il motore del modello dell'atleta (scheletro e muscoli) usa OpenSim, che pesa 72 MB: si installa solo
+# se serve, con `uv sync --extra opensim`. Senza, Tekna Lab funziona e non mostra la scheda Muscoli.
+[project.optional-dependencies]
+opensim = ["opensim>=4.6"]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.6", "import-linter>=2"]
+pacchetto = [
+    "pyinstaller==6.22.3",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["pacchetti/*"]
+
+[tool.uv.sources]
+tva-core = { workspace = true }
+tva-io = { workspace = true }
+tva-vision = { workspace = true }
+tva-acquisizione = { workspace = true }
+tva-modello = { workspace = true }
+tva-app = { workspace = true }
+
+[tool.pytest.ini_options]
+testpaths = ["pacchetti", "tests"]
+addopts = ["--import-mode=importlib"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+extend-exclude = ["spike"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+# Simboli voluti nei testi in italiano.
+allowed-confusables = ["×", "−"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["tva_core", "tva_io", "tva_vision", "tva_acquisizione", "tva_modello", "tva_app"]
+
+# Regola delle dipendenze (§13): solo verso core, nessuno dipende da app.
+[tool.importlinter]
+root_packages = ["tva_core", "tva_io", "tva_vision", "tva_acquisizione", "tva_modello", "tva_app"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "core non dipende da nessun altro pacchetto né da librerie pesanti"
+type = "forbidden"
+source_modules = ["tva_core"]
+forbidden_modules = ["tva_io", "tva_vision", "tva_acquisizione", "tva_modello", "tva_app", "av", "cv2", "PySide6", "bleak"]
+
+[[tool.importlinter.contracts]]
+name = "io dipende solo da core"
+type = "forbidden"
+source_modules = ["tva_io"]
+forbidden_modules = ["tva_vision", "tva_acquisizione", "tva_app", "cv2", "PySide6"]
+
+[[tool.importlinter.contracts]]
+name = "vision dipende solo da core"
+type = "forbidden"
+source_modules = ["tva_vision"]
+forbidden_modules = ["tva_io", "tva_acquisizione", "tva_app", "av", "PySide6"]
+
+[[tool.importlinter.contracts]]
+name = "acquisizione dipende solo da io e core"
+type = "forbidden"
+source_modules = ["tva_acquisizione"]
+forbidden_modules = ["tva_vision", "tva_app", "PySide6"]
+
+# Il motore gira con un altro Python, che ha solo NumPy e OpenSim: non può appoggiarsi al resto.
+[[tool.importlinter.contracts]]
+name = "modello non dipende da nessun altro pacchetto"
+type = "forbidden"
+source_modules = ["tva_modello"]
+forbidden_modules = ["tva_core", "tva_io", "tva_vision", "tva_acquisizione", "tva_app", "av", "cv2", "PySide6"]

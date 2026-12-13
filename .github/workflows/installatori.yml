@@ -1,0 +1,77 @@
+# Gli installatori di Tekna Lab, costruiti e collaudati sulle macchine di GitHub, a richiesta (Actions →
+# Installatori → Run workflow, oppure `gh workflow run installatori.yml`). Restano qui per 7
+# giorni: si scaricano dalla pagina dell'esecuzione e si danno a mano.
+name: Installatori
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  installatore:
+    strategy:
+      fail-fast: false
+      matrix:
+        sistema: [windows-latest, ubuntu-latest]
+    name: Installatore su ${{ matrix.sistema }}
+    runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 60
+    env:
+      PYTHONUTF8: "1"
+      # Il Python di uv, uguale dappertutto: quello di Ubuntu si porterebbe dietro le librerie di quella macchina.
+      UV_PYTHON_PREFERENCE: only-managed
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - name: Ambiente
+        run: uv sync --extra opensim --group pacchetto
+      - name: Librerie di sistema per il collaudo
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -qy libegl1 libgl1 xvfb
+      - name: Programma, collaudo e installatore
+        run: uv run --no-sync python strumenti/pacchetto/costruisci.py
+      - name: Il codice, da dare insieme
+        if: runner.os == 'Linux'
+        run: uv run --no-sync python strumenti/pacchetto/costruisci.py --codice
+      - name: Installa, collauda e togli (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installatore = Get-Item dist/*-Windows.exe
+          Start-Process $installatore -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
+          $cartella = "$env:LOCALAPPDATA\Programs\Tekna Lab"
+          $racconto = "$pwd\build\collaudo-installato"
+          $prova = Start-Process "$cartella\TeknaLab.exe" -ArgumentList '--collaudo', $racconto -Wait -PassThru
+          Get-Content "$racconto\collaudo.txt" -Encoding utf8
+          if ($prova.ExitCode -ne 0) { exit 1 }
+          Start-Process "$cartella\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
+      - name: Installa, collauda e togli (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -qy ./dist/*-Linux.deb
+          # Uno schermo finto, ma con le finestre vere di Linux: le librerie che servono le ha messe il .deb.
+          QT_QPA_PLATFORM=xcb xvfb-run -a tekna-lab --collaudo "$PWD/build/collaudo-installato"
+          sudo apt-get remove -qy tekna-lab
+          test ! -e /opt/tekna-lab
+      - name: Le fotografie del collaudo
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: collaudo-${{ runner.os }}
+          path: build/collaudo*/collaudo.*
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Installatore
+        uses: actions/upload-artifact@v7
+        with:
+          name: Tekna-Lab-${{ runner.os }}
+          path: |
+            dist/*-Windows.exe
+            dist/*-Linux.deb
+            dist/*-codice.zip
+          compression-level: 0
+          retention-days: 7

@@ -1,0 +1,23 @@
+# Campioni reali: atleti, spesso minorenni. Non devono mai entrare nel repository (§13).
+# Stanno nella cartella indicata da TEKNA_CAMPIONI, fuori dal progetto.
+*.mp4
+*.mov
+*.m4v
+*.avi
+*.mkv
+*.MP4
+*.MOV
+
+# File di sessione: contengono l'identificativo dell'atleta e i percorsi dei video.
+*.tva.json
+
+# Ambienti e cache
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.import_linter_cache/
+dist/
+build/
+*.egg-info/

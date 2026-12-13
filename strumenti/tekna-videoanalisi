@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Avvia Tekna Lab dalla cartella del progetto, anche fuori dal terminale (voce di menu).
+# Accetta un video o una sessione (.tva.json) come argomento. L'uscita del programma va in un file
+# di log, perché lanciato dal menu non ha un terminale dove scrivere gli errori.
+set -u
+CARTELLA="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+LOG="${XDG_CACHE_HOME:-$HOME/.cache}/tva/tva.log"
+mkdir -p "$(dirname "$LOG")"
+UV="$(command -v uv || true)"
+[ -n "$UV" ] || UV="$HOME/.local/bin/uv"
+if [ ! -x "$UV" ]; then
+    notify-send "Tekna Lab" "uv non trovato: installalo o controlla ~/.local/bin" 2>/dev/null
+    echo "uv non trovato" >&2
+    exit 1
+fi
+# Il log tiene solo le ultime 2000 righe.
+if [ -f "$LOG" ] && [ "$(wc -l < "$LOG")" -gt 2000 ]; then
+    tail -n 1000 "$LOG" > "$LOG.tmp" && mv "$LOG.tmp" "$LOG"
+fi
+echo "=== $(date '+%Y-%m-%d %H:%M:%S') avvio: $*" >> "$LOG"
+exec "$UV" run --project "$CARTELLA" tva "$@" >> "$LOG" 2>&1
