@@ -47,8 +47,8 @@ anche su più camere lungo la pista.
 ### Installare
 
 Gli installatori si chiamano `Tekna-Lab-` con il numero della versione e il sistema. Dentro c'è tutto: non serve
-installare Python, OpenSim o altro. Accanto c'è il file compresso con «codice» nel nome, per chi vuole vedere com'è
-fatto: per usare il programma non serve.
+installare Python, OpenSim o altro. Il codice, per chi vuole vedere com'è fatto, è pubblico su
+`github.com/dancov73/tekna-lab`: per usare il programma non serve.
 
 - **Windows** (10 o 11, a 64 bit): doppio clic sul file che finisce in `Windows.exe`. Windows avvisa che non conosce
   il programma, perché l'installatore non ha una firma a pagamento: **Ulteriori informazioni**, poi **Esegui
@@ -74,8 +74,8 @@ uv run tva prova.json           # apre una prova di Tekna-Cam Lab, video e IMU i
 ```
 
 Così lo usa chi lo scrive. Provato su Linux (Linux Mint con Cinnamon, X11) con
-Python 3.12. Su Windows girano le prove automatiche, sulle macchine di GitHub; su un PC Windows vero non
-è ancora stato provato. macOS non è provato.
+Python 3.12. Su Windows girano le prove automatiche, sulle macchine di GitHub, e l'installatore della 0.1 beta 1
+è stato provato su un PC vero (13/12/2026). macOS non è provato.
 
 Per avere la voce nel menu anche senza installarlo:
 
@@ -3266,17 +3266,16 @@ dei sensori.
   quale schermo si apre la prima volta, se la finestra dei comandi resta comoda senza il video, se
   spostare l'elenco dei punti lontano dal video dà fastidio nel passo Segna.
 - **Distribuzione**: dal 13/12/2026 c'è la ricetta degli installatori (`strumenti/pacchetto`, §2); quello di
-  Windows non è ancora stato provato a mano su un computer vero, e l'installatore non è firmato: Windows avvisa
+  Windows è stato provato su un PC vero, con i punti del corpo e i muscoli. L'installatore non è firmato: Windows avvisa
   che non lo conosce. La prima beta va a due o tre allenatori di fiducia, su Windows e Linux. **Licenza**: GNU GPL
   versione 3 o successive (decisione del 12/12/2026; il motore del modello, `tva_modello`, Apache 2.0); il
   testo è nel file `LICENSE`, il resto nel `README.md`. Con la GPL la libreria dei video (PyAV, che porta con
-  sé x264 e x265) va bene com'è. Su Windows il programma non è ancora stato usato a mano: le prove
+  sé x264 e x265) va bene com'è. Su Windows le prove
   automatiche girano sulle macchine di GitHub (936 su 946 al primo giro; le dieci sono state sistemate, tra
   cui i messaggi del motore dei muscoli con le lettere accentate rovinate). I pesi della rete (RTMPose) non
   hanno una licenza dichiarata e nascono da raccolte in parte solo non commerciali; le braccia MoBL-ARMS sono
   solo per uso non commerciale: per una beta gratuita va bene, prima di un uso a pagamento no.
-- I nodi aperti con il dettaglio sono nei documenti di sessione (§20 della sessione 02 per i
-  prossimi passi).
+- I nodi aperti con il dettaglio sono nei documenti di sessione, che restano nel repository di lavoro.
 
 ---
 
@@ -3375,3 +3374,4 @@ Ogni aggiornamento del manuale aggiunge una riga: data, ultimo commit descritto,
 | 13 dicembre 2026 | barra alta sui portatili | Su uno schermo da portatile (1366 punti) i nomi dei passi e dei comandi si tagliavano. Adesso, quando la finestra è stretta, «Scena a parte» e «Salva» diventano icone e il nome della sessione si accorcia, mentre i passi si leggono sempre per intero; sugli schermi larghi non cambia niente. §3. |
 | 13 dicembre 2026 | installatori | La ricetta per costruire gli installatori, per Windows e per Linux: dentro c'è tutto, anche OpenSim con il motore dei muscoli, che nel programma installato è un secondo eseguibile. §2 «Installare». |
 | 13 dicembre 2026 | dati d'uso spenti | ONNX Runtime, la libreria della rete dei punti del corpo, mandava di suo a Microsoft dei dati d'uso con un identificativo del computer: adesso è spento. §1. |
+| 13 dicembre 2026 | logo | La scritta Lab ha un disegno nuovo: la b è un'asta con un cerchio. Cambia dentro il programma e nell'icona, con le stesse regole: TEKNA sopra Lab, solo Lab nelle misure fino a 24 punti. §3. |

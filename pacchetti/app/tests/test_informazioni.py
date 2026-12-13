@@ -114,7 +114,7 @@ def test_dalle_informazioni_alla_guida_e_al_codice(applicazione, monkeypatch):
     monkeypatch.setattr(QMessageBox, "information", lambda *a: dette.append(a[2]))
     dialogo = DialogoInformazioni(lambda: chiamate.append("guida"))
     dialogo.codice.click()
-    assert VERSIONE in dette[0] and "installatore" in dette[0]
+    assert VERSIONE in dette[0] and 'href="https://github.com/dancov73/tekna-lab"' in dette[0]
     dialogo.pulsante_guida.click()
     assert chiamate == ["guida"] and dialogo.result() == dialogo.DialogCode.Accepted
 
@@ -244,28 +244,28 @@ def test_con_un_lavoro_aperto_la_lingua_vale_dalla_prossima_volta(finestra, vide
 def test_il_logo_tiene_le_sue_proporzioni(applicazione):
     disegno = logo(52)
     largo, alto = (misura / disegno.devicePixelRatio() for misura in (disegno.width(), disegno.height()))
-    assert alto == pytest.approx(52, abs=0.5) and largo / alto == pytest.approx(1784.25 / 909, rel=0.01)
+    assert alto == pytest.approx(52, abs=0.5) and largo / alto == pytest.approx(1569.5 / 815, rel=0.01)
     immagine = disegno.toImage()
 
     def colore(x: float, y: float) -> str:
-        punto = immagine.pixelColor(int(x / 1784.25 * immagine.width()), int(y / 909 * immagine.height()))
+        punto = immagine.pixelColor(int(x / 1569.5 * immagine.width()), int(y / 815 * immagine.height()))
         return punto.name() if punto.alpha() > 200 else ""
 
-    lettere = [colore(115, 400), colore(832, 440), colore(1284, 220), colore(1284, 700)]
-    assert lettere == ["#ff9900", "#088adc", "#088adc", "#ffffff"]
-    assert colore(1500.6, 227) == colore(1500.6, 682) == ""  # i fori della B prendono il fondo
+    lettere = [colore(115, 400), colore(586, 400), colore(1043, 400), colore(1364, 554)]
+    assert lettere == ["#ff9900", "#088adc", "#ffffff", "#088adc"]
+    assert colore(1364, 150) == colore(700, 700) == ""  # attorno alle lettere si vede il fondo
 
 
 def test_logo_e_icona_sono_quelli_dei_file_del_marchio(applicazione):
     """Dentro il programma la scritta Lab; nell'icona TEKNA sopra Lab. Lab è il disegno originale."""
-    originale = PROGETTO.parents[1] / "Loghi" / "lab_wordmark_negativo_v2.svg"
+    originale = PROGETTO.parents[1] / "Loghi" / "lab_wordmark_negativo_v3.svg"
     if not originale.is_file():
         pytest.skip("la cartella dei loghi sta fuori dal modulo")
-    com_era = _disegna(originale, (26, 23, 1784.25, 909))
-    scala = 760 / 1784.25
+    com_era = _disegna(originale, (26, 23, 1569.5, 815))
+    scala = 760 / (1569.5 * 909 / 815)  # nell'icona Lab è alta 909 e TEKNA 231, come TEKNA su Dok
     in_basso = (120, 500 + (1201 / 2 - 909) * scala, 760, 909 * scala)  # Lab, sotto TEKNA
     for nostro in (
-        _disegna(documenti.RISORSE / "lab.svg", (0, 0, 1784.25, 909)),
+        _disegna(documenti.RISORSE / "lab.svg", (0, 0, 1569.5, 815)),
         _disegna(documenti.RISORSE / "tekna-videoanalisi.svg", in_basso),
     ):
         diversi = sum(

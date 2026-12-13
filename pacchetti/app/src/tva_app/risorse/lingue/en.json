@@ -762,7 +762,7 @@
  "Il cloud di Dok ha risposto in un modo che Tekna Lab non capisce.": "The Dok cloud replied in a way Tekna Lab does not understand.",
  "Il cloud di Dok ha un problema: riprova fra poco.": "The Dok cloud has a problem: try again in a moment.",
  "Il cloud di Dok non risponde: controlla la rete e riprova.": "The Dok cloud is not responding: check the network and try again.",
- "Il codice di {0} ti arriva con l'installatore, nello stesso posto: è il file compresso che ha «codice» nel nome.\n\nSe non lo trovi, chiedilo a chi ti ha dato il programma: la licenza ti dà il diritto di averlo.": "The source code of {0} comes with the installer, in the same place: it is the compressed file with “codice” (Italian for code) in its name.\n\nIf you cannot find it, ask whoever gave you the program: the license gives you the right to have it.",
+ "Il codice di {0} è pubblico, su GitHub: {1}<br><br>Puoi leggerlo, cambiarlo e passarlo ad altri: la licenza te ne dà il diritto.": "The source code of {0} is public, on GitHub: {1}<br><br>You can read it, change it and pass it on: the license gives you the right to.",
  "Il codice non va bene o è scaduto: chiedine un altro.": "The code is wrong or has expired: ask for another one.",
  "Il fermo dei sensori: qui l'atleta deve essere fermo, in piedi": "The sensors’ still pose: here the athlete must be standing still",
  "Il fermo è di nuovo quello trovato dal programma": "The still pose is again the one found by the program",

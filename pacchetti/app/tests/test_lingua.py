@@ -351,7 +351,9 @@ def test_dalla_prima_pagina_la_lingua_cambia_subito(tmp_path, monkeypatch):
         aspetta(lambda: programma.finestra is not italiana)
         inglese = programma.finestra
         assert lingua_in_uso() == "en" and QSettings().value(CHIAVE_LINGUA) == "en"
-        assert inglese.isVisible() and not italiana.isVisible() and inglese.size() == italiana.size()
+        assert inglese.isVisible() and not italiana.isVisible() and inglese.height() == italiana.height()
+        # con certi caratteri la larghezza minima arriva a quella dello schermo finto, e cambia con la lingua
+        assert abs(inglese.width() - italiana.width()) < 20
         fondo = inglese.centralWidget().in_fondo
         assert _a_schermo(fondo.informazioni) == "About" and fondo.lingua.pulsanti["en"].isChecked()
         assert inglese.centralWidget().tipo() == "ostacoli" and QLocale().decimalPoint() == "."

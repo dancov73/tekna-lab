@@ -32,5 +32,8 @@ jobs:
           enable-cache: true
       - name: Ambiente (con OpenSim, il motore della scheda Muscoli)
         run: uv sync --extra opensim
+      - name: Librerie di sistema che Qt vuole anche senza schermo
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -qy libegl1 libgl1
       - name: Prove
         run: uv run pytest -q -p no:cacheprovider -ra --durations=15

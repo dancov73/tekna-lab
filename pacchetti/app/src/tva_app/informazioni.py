@@ -40,6 +40,7 @@ TITOLO_DELLA_LINGUA = Dato("Lingua · Language")
 """Nelle due lingue, sempre uguale: lo trova anche chi non legge quella in cui è partito il programma."""
 COLORE_VERSIONE = "#FFB84D"
 DIRITTI = "Copyright © 2026 Daniele Covino (K3IRON)."
+DOVE_IL_CODICE = Dato('<a href="https://github.com/dancov73/tekna-lab">github.com/dancov73/tekna-lab</a>')
 LARGHEZZA_DELLA_PAGINA = 1616
 """Quanto è larga al massimo la prima pagina: la riga in fondo comincia e finisce dove comincia e finisce
 lei."""
@@ -314,9 +315,8 @@ class DialogoInformazioni(QDialog):
         QMessageBox.information(
             self,
             "Dov'è il codice",
-            f"Il codice di {NOME_E_VERSIONE} ti arriva con l'installatore, nello stesso posto: è il file "
-            "compresso che ha «codice» nel nome.\n\n"
-            "Se non lo trovi, chiedilo a chi ti ha dato il programma: la licenza ti dà il diritto di averlo.",
+            f"Il codice di {NOME_E_VERSIONE} è pubblico, su GitHub: {DOVE_IL_CODICE}<br><br>"
+            "Puoi leggerlo, cambiarlo e passarlo ad altri: la licenza te ne dà il diritto.",
         )
 
 
