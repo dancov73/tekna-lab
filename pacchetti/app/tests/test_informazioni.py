@@ -66,6 +66,7 @@ def test_la_versione_si_legge_nel_titolo_e_in_fondo_alla_prima_pagina(finestra):
 
 
 def test_la_riga_resta_in_fondo_anche_se_la_pagina_scorre(finestra):
+    finestra.resize(1366, 480)  # più bassa di qualunque schermo: la pagina scorre
     pagina = finestra.centralWidget()
     QApplication.processEvents()
     assert isinstance(pagina, Benvenuto)
@@ -244,29 +245,36 @@ def test_con_un_lavoro_aperto_la_lingua_vale_dalla_prossima_volta(finestra, vide
 def test_il_logo_tiene_le_sue_proporzioni(applicazione):
     disegno = logo(52)
     largo, alto = (misura / disegno.devicePixelRatio() for misura in (disegno.width(), disegno.height()))
-    assert alto == pytest.approx(52, abs=0.5) and largo / alto == pytest.approx(1569.5 / 815, rel=0.01)
+    assert alto == pytest.approx(52, abs=0.5) and largo / alto == pytest.approx(1723.6 / 909, rel=0.01)
     immagine = disegno.toImage()
 
     def colore(x: float, y: float) -> str:
-        punto = immagine.pixelColor(int(x / 1569.5 * immagine.width()), int(y / 815 * immagine.height()))
+        punto = immagine.pixelColor(int(x / 1723.6 * immagine.width()), int(y / 909 * immagine.height()))
         return punto.name() if punto.alpha() > 200 else ""
 
-    lettere = [colore(115, 400), colore(586, 400), colore(1043, 400), colore(1364, 554)]
+    lettere = [colore(115, 500), colore(654, 450), colore(1150, 450), colore(1495, 680)]
     assert lettere == ["#ff9900", "#088adc", "#ffffff", "#088adc"]
-    assert colore(1364, 150) == colore(700, 700) == ""  # attorno alle lettere si vede il fondo
+    assert colore(1495, 150) == colore(800, 800) == ""  # attorno alle lettere si vede il fondo
 
 
 def test_logo_e_icona_sono_quelli_dei_file_del_marchio(applicazione):
-    """Dentro il programma la scritta Lab; nell'icona TEKNA sopra Lab. Lab è il disegno originale."""
-    originale = PROGETTO.parents[1] / "Loghi" / "lab_wordmark_negativo_v3.svg"
+    """Dentro il programma la scritta Lab; nell'icona TEKNA sopra Lab, sotto i 64 px solo Lab. Lab è il v5."""
+    originale = PROGETTO.parents[1] / "Loghi" / "lab_wordmark_negativo_v5.svg"
     if not originale.is_file():
         pytest.skip("la cartella dei loghi sta fuori dal modulo")
-    com_era = _disegna(originale, (26, 23, 1569.5, 815))
-    scala = 760 / (1569.5 * 909 / 815)  # nell'icona Lab è alta 909 e TEKNA 231, come TEKNA su Dok
-    in_basso = (120, 500 + (1201 / 2 - 909) * scala, 760, 909 * scala)  # Lab, sotto TEKNA
+    com_era = _disegna(originale, (26, 23, 1723.6, 909))
+    scala, piccola = (
+        0.381239,
+        0.431402,
+    )  # la stessa scala dei nomi in tutte le icone (linee guida dei loghi v2)
+    lab_in_icona = (171.44, 271.07 + 292 * scala, 1723.6 * scala, 909 * scala)  # Lab, sotto TEKNA
     for nostro in (
-        _disegna(documenti.RISORSE / "lab.svg", (0, 0, 1569.5, 815)),
-        _disegna(documenti.RISORSE / "tekna-videoanalisi.svg", in_basso),
+        _disegna(documenti.RISORSE / "lab.svg", (0, 0, 1723.6, 909)),
+        _disegna(documenti.RISORSE / "tekna-videoanalisi.svg", lab_in_icona),
+        _disegna(
+            documenti.RISORSE / "tekna-videoanalisi-piccola.svg",
+            (128.21, 303.93, 1723.6 * piccola, 909 * piccola),
+        ),
     ):
         diversi = sum(
             max(abs(a - b) for a, b in zip(_rgb(nostro, x, y), _rgb(com_era, x, y), strict=True)) > 60
@@ -275,7 +283,7 @@ def test_logo_e_icona_sono_quelli_dei_file_del_marchio(applicazione):
         )
         assert diversi < 0.005 * nostro.width() * nostro.height()
     sopra = _disegna(
-        documenti.RISORSE / "tekna-videoanalisi.svg", (120, 500 - 1201 / 2 * scala, 760, 231 * scala)
+        documenti.RISORSE / "tekna-videoanalisi.svg", (171.44, 271.07, 1723.6 * scala, 231 * scala)
     )
     colori = {sopra.pixelColor(x, y).name() for x in range(sopra.width()) for y in range(sopra.height())}
     assert "#088adc" in colori and "#ff9900" not in colori and "#ffffff" not in colori

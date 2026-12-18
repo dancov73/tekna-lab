@@ -8,8 +8,11 @@ Livello 2, calibrazione di scena: un'omografia porta un piano dell'immagine su u
 Il piano va dichiarato:
 - terreno: posizioni dei piedi, lunghezza dei passi, distanze in pista; non per angoli o altezze;
 - piano di moto (verticale, sagittale): cinematica articolare; servono riferimenti verticali.
-Coordinate reali in metri: x orizzontale positiva nel verso di corsa; sul piano di moto y verticale
-in su, sul terreno y trasversale.
+Coordinate reali in metri, con gli assi dell'ISB (Wu e Cavanagh 1995, J Biomech 28:1257): x orizzontale
+positiva nel verso di corsa, y verticale in su, z di traverso, positiva verso la destra di chi corre verso +x
+(la terna x, y, z è destrorsa). Il piano di moto ha x e y, il terreno x e z: nei riferimenti di una
+calibrazione `reale` è la coppia (x, y) o (x, z). Se il coach misura la z del terreno al contrario, chi mette
+il terreno nello spazio se ne accorge e la gira (`tva_core.prospettiva.segno_del_terreno`).
 
 Riferimenti: punti fissi toccati (posizione nell'immagine) e coordinate reali misurate dal coach
 (*Dichiarato*). Minimo 6 punti, oppure 4 più punti di controllo esclusi dal calcolo e usati per
@@ -175,7 +178,7 @@ class Riferimento:
     traccia: str
     """Nome della traccia di un punto fisso toccato nel video."""
     reale: tuple[float, float]
-    """Coordinate misurate dal coach, in metri (Dichiarato)."""
+    """Coordinate misurate dal coach, in metri (Dichiarato): (x, y) sul piano di moto, (x, z) sul terreno."""
     controllo: bool = False
     """Escluso dal calcolo: serve a verificare l'errore in metri."""
 

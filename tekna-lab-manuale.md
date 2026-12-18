@@ -9,7 +9,7 @@ Tekna Lab analizza in 2D video e sensori dello sprint. Fino al 4 novembre 2026 s
 Videoanalisi: i documenti di sessione, i pacchetti `tva_*` e i file `.tva.json` hanno ancora la sigla
 di allora.
 
-Stato: **0.1 beta 1**, versione di prova. Le verifiche di precisione sono state
+Stato: **0.1 beta 2**, versione di prova. Le verifiche di precisione sono state
 fatte su video e dati sintetici; quelle sulle riprese reali sono in corso (vedi §19).
 
 ---
@@ -184,7 +184,10 @@ poi si apre la prova (vedi *Il tipo di analisi*, più sotto). Con una prova aper
   grafici, la linea del tempo, la vista 3D e gli strumenti (vedi *Spazio al video*).
 - **Grafici dei segnali**, sotto il video, solo se ci sono sensori (§15).
 - A destra, il **pannello del passo** scelto in alto, con le sue schede. Il bordo fra video e pannello
-  si trascina. In fondo, "Avanti" porta al passo dopo.
+  si trascina. In fondo, "Avanti" porta al passo dopo. Su uno schermo piccolo (un portatile, o le
+  scritte di Windows al 125 o al 150%) il pannello parte stretto, 400 punti, e il resto va al video: ci
+  sta tutto, e nel passo Analizza le ultime schede si raggiungono con le frecce accanto alle linguette.
+  Sugli schermi grandi parte largo quanto serve. In tutti e due i casi il bordo si trascina.
 - **Riga dei comandi**, sotto il video: ▶ riproduci, -10 -1 +1 +10 frame, velocità, frame e tempo
   correnti; a destra la camera su cui si lavora, "Camere…" e la disposizione delle viste (solo con più
   video), **Montaggio** (apre il pannello dei pezzi da esportare, §16), ciclo con ⇤ ⇥ ↔.
@@ -241,9 +244,11 @@ Un'analisi comincia dicendo di che tipo è. I tipi sono tredici, a gruppi:
 Per ora si possono scegliere solo quelli in grassetto: gli altri si vedono spenti, con scritto «più
 avanti», e si accendono man mano che il programma impara a lavorarci.
 
-- **Scegliere**: nella pagina «Che analisi fai?» un clic sulla tessera del tipo. A destra compare che
-  cosa serve per quel tipo e i pulsanti per aprire: **Apri video** e **Apri registrazione Tekna-Cam
-  Lab** (anche per le prove di Tekna Dok). All'avvio è già scelto l'ultimo tipo usato; la prima volta
+- **Scegliere**: nella pagina «Che analisi fai?» un clic sulla tessera del tipo. I gruppi corti stanno
+  accanto a quello prima, se c'è posto (*Senza un tipo* accanto a *Corpo e posizione*): così la pagina
+  entra senza scorrere anche in un portatile con le scritte di Windows al 150%. A destra compare che
+  cosa serve per quel tipo e i pulsanti per aprire: **Apri video** e **Apri Tekna-Cam Lab** (anche per
+  le prove di Tekna Dok). All'avvio è già scelto l'ultimo tipo usato; la prima volta
   l'analisi libera. Se nella libreria ci sono scene di quel tipo, sopra i pulsanti c'è anche il riquadro
   **Scena della prova** (§9, «La libreria delle scene»). **Prepara la ripresa…** prepara una scena senza video
   (§9, «Prepara la ripresa, senza video»).
@@ -496,7 +501,8 @@ A schermo un punto si riconosce da come è disegnato:
 | un anello azzurro in più, attorno | è il punto scelto, quello che il prossimo clic mette |
 
 I punti fissi sono quadrati. I punti della rete sono una ventina per frame e restano senza nome: il
-nome si legge passandoci sopra con il mouse, o scegliendo il punto.
+nome si legge passandoci sopra con il mouse, o scegliendo il punto. I nomi scritti sul video sono più
+piccoli quando il video è rimpicciolito (fino a due terzi), così non coprono l'atleta.
 
 ### Punti liberi
 
@@ -923,10 +929,13 @@ della spalla ha la linea del busto prolungata. La misura scelta nell'elenco si d
   due; il busto una volta sola. Le altre misure standard si spengono, le tue restano come sono. **nessuna** le
   spegne tutte.
 - Il **riquadro dei numeri** ripete, grandi, i numeri delle misure accese: si legge da lontano anche quando gli archi
-  si accavallano. Sta in basso a sinistra (in alto a sinistra ci sono gli eventi e il nome della camera, in alto a
-  destra i cronometri); «Riquadro dei numeri», sotto l'elenco, lo sposta in un altro angolo del video o lo spegne.
-  Ha al massimo dodici righe, prima le misure tue (le altre si contano nell'ultima); in basso sta sopra la fase
-  (appoggio o volo); nelle anteprime delle altre camere non c'è.
+  si accavallano. Dentro i nomi sono corti: «ginocchio dx» per l'angolo interno del ginocchio destro, «tibia-piede
+  dx» per l'angolo fra tibia e piede. Di partenza sta **dove l'atleta non c'è**: il programma guarda i punti del
+  corpo nel fotogramma e lo mette nell'angolo del video che ne copre meno, se può non sopra gli eventi, i cronometri
+  e le fotocellule. Finché l'angolo dov'è resta libero non si sposta, così non salta mentre il video scorre.
+  «Riquadro dei numeri», sotto l'elenco, lo fissa in un angolo del video o lo spegne. Ha al massimo dodici righe,
+  prima le misure tue (le altre si contano nell'ultima); in basso sta sopra la fase (appoggio o volo); nelle
+  anteprime delle altre camere non c'è.
 - Archi, numeri e riquadro vanno anche nelle immagini e nei video esportati (§16), in proporzione all'immagine; la
   misura scelta nell'elenco lì non si accende.
 - Con i punti riconosciuti dalla rete (§6) delle misure nuove si accendono solo quelle del tipo: altrimenti il video
@@ -1463,23 +1472,46 @@ calibrazione ciascuno per camera:
 
 - **piano di moto**: il piano verticale in cui corre l'atleta; x in avanti, y in alto. È quello
   usato per tutte le misure quando c'è;
-- **terreno**: x in avanti, y di traverso; solo per punti al suolo, da scegliere misura per misura.
+- **terreno**: x in avanti, z di traverso, in più verso la destra dell'atleta; solo per punti al suolo, da
+  scegliere misura per misura.
+
+Gli assi sono gli stessi in tutto il programma, come li usa l'ISB, la società internazionale di
+biomeccanica (Wu e Cavanagh 1995): **x** in avanti nel verso di corsa, **y** in alto, **z** di traverso,
+verso la destra di chi corre. Il piano della corsa ha x e y, il terreno x e z; anche la pianta, i segni a
+terra e la camera di «Prepara la ripresa» usano x e z. Se le z del terreno sono state misurate dall'altra
+parte, sotto il riquadro compare «la z va al contrario»: la pianta e la camera nello spazio la girano da sé,
+ma conviene riscriverle.
 
 Come si fa, con i **riferimenti**: punti fermi della scena, per esempio due paline sulla linea di corsa
 con i segni a 0, 1 e 2 m, o un cono a terra.
 
 1. Si sceglie il piano con i due pulsanti, **piano della corsa** o **terreno**.
 2. Nella riga in fondo al riquadro si scrivono il nome del riferimento (vuoto: R1, R2…, quello in
-   grigio), le sue misure in metri, **x** e **y**, e se è di **controllo**. Si scrive con il punto o con
-   la virgola; Invio passa dalla x alla y e poi parte.
-3. **+ Metti sul video**, poi un clic sul segno, sul video. Esc lascia stare. Con più riferimenti
+   grigio), le sue misure in metri, **x** e **y** (sul terreno **x** e **z**), e se è di **controllo**. Si
+   scrive con il punto o con la virgola; Invio passa dalla prima misura alla seconda e poi parte.
+3. **+ Metti**, poi un clic sul segno, sul video. Esc lascia stare. Con più riferimenti
    scritti e non ancora messi, dopo un clic il programma prende in mano il prossimo.
 4. Messo, un riferimento si **sposta trascinandolo** sul video: accanto c'è una lente con il video
    ingrandito quattro volte e un mirino, come per le sagome degli oggetti. Spostarlo non cambia il punto
    scelto nell'elenco dei punti.
 
-Ogni riga ha le sue misure, che si correggono lì; la casella del controllo; **Metti sul video** (o
-**Metti di nuovo**, per un clic nuovo) e **×**, che toglie il riferimento dal piano. Il punto resta, con
+Oppure, direttamente dal video: un **clic destro sul segno** apre accanto la scheda **Riferimento qui**.
+In alto si sceglie il piano; il **Nome** propone il primo riferimento scritto e non ancora messo (o
+quello che si aveva in mano), con le sue misure, e si può scegliere un altro dall'elenco o scrivere un
+nome nuovo (vuoto: quello in grigio). Poi **x** e **y** (sul terreno **x** e **z**), **di controllo**, e
+**Metti qui** o Invio. Sotto il nome la scheda dice che cosa succederà: va qui, si sposta qui, o è un
+riferimento nuovo. A sinistra c'è la **lente**, il video ingrandito quattro volte attorno al clic, con il
+mirino: il riferimento va al centro. Per **affinare** il punto senza chiudere la scheda, un clic nella
+lente lo sposta lì, e **Alt e una freccia** lo spostano di un pixel del video; la lente e l'anello sul
+video lo seguono. Un clic destro su un riferimento già messo apre la scheda sulle sue misure: **Salva**
+le cambia e il punto resta dov'è (se lo si affina, il pulsante torna **Metti qui** e il punto si sposta),
+**Togli** lo toglie dal piano come **×**. Esc, **Annulla** o un clic sul video chiudono la scheda senza
+cambiare niente. Trascinare con il tasto destro sposta ancora il video ingrandito: la scheda si apre solo
+con un clic fermo, e solo nel passo Scena.
+
+Ogni riga ha il nome, le sue misure, che si correggono lì; la casella del controllo (*contr.*); **Metti**
+(o **Sposta**, per un clic nuovo su un riferimento già messo) e **×**, che toglie il riferimento dal
+piano. Il punto resta, con
 il suo clic: un segno a terra può valere anche per il terreno, con lo stesso nome. In alto a destra nel
 riquadro c'è quanti sono sul video, o **CALIBRATO**; sotto, com'è la calibrazione o che cosa manca («da
 mettere sul video: B2, C», «servono almeno 4 riferimenti non di controllo»).
@@ -1765,8 +1797,8 @@ di pista che vede. Si corre da sinistra a destra; la destra dell'atleta è in ba
   quando la camera viene dai due piani, che dicono da che parte stanno.
 - **I segni** sono quello che il coach mette a terra per la prova: un nastro, un cono, un segno di gesso.
   **+ Aggiungi un segno** ne mette uno, «segno 1» (o il primo numero libero), a metà del campo, sull'asse; sotto
-  l'elenco si scrive il nome, **avanti** (i metri lungo la corsa) e **di traverso** (dall'asse di corsa: in più a
-  destra dell'atleta, in meno a sinistra). Si sposta anche trascinandolo sulla pianta, piccola o grande, a passi di
+  l'elenco si scrive il nome, **avanti, x** (i metri lungo la corsa) e **di traverso, z** (dall'asse di corsa: in
+  più a destra dell'atleta, in meno a sinistra). Si sposta anche trascinandolo sulla pianta, piccola o grande, a passi di
   5 cm (la manina chiusa mentre si trascina): si lascia dentro quello che la pianta mostra, e la pianta si allarga
   per mostrare i segni anche fuori dalla pista. Toccarlo senza spostarlo lo sceglie. **Togli** toglie il segno
   scelto e non ne sceglie un altro. Nella pianta è una crocetta arancione chiaro con il suo nome; nell'elenco ha
@@ -3048,6 +3080,8 @@ nel passo *Racconta*): il montaggio in un file **MP4 H.264**.
 | Maiusc+rotella | dieci frame |
 | Ctrl+rotella, due dita sul trackpad | zoom a passi piccoli |
 | tasto destro o centrale, trascinando | sposta l'immagine ingrandita |
+| clic destro, nel passo Scena | la scheda «Riferimento qui»: un riferimento del piano messo lì, con le sue misure |
+| nella scheda «Riferimento qui»: clic nella lente, Alt+frecce | affina il punto: dove si clicca, o di un pixel del video |
 | barra spaziatrice giù e tasto sinistro, trascinando | sposta l'immagine ingrandita |
 | Alt mentre si disegna | il vertice non si aggancia al punto del corpo vicino |
 
@@ -3375,3 +3409,11 @@ Ogni aggiornamento del manuale aggiunge una riga: data, ultimo commit descritto,
 | 13 dicembre 2026 | installatori | La ricetta per costruire gli installatori, per Windows e per Linux: dentro c'è tutto, anche OpenSim con il motore dei muscoli, che nel programma installato è un secondo eseguibile. §2 «Installare». |
 | 13 dicembre 2026 | dati d'uso spenti | ONNX Runtime, la libreria della rete dei punti del corpo, mandava di suo a Microsoft dei dati d'uso con un identificativo del computer: adesso è spento. §1. |
 | 13 dicembre 2026 | logo | La scritta Lab ha un disegno nuovo: la b è un'asta con un cerchio. Cambia dentro il programma e nell'icona, con le stesse regole: TEKNA sopra Lab, solo Lab nelle misure fino a 24 punti. §3. |
+| 15 dicembre 2026 | logo | Ritocco della scritta Lab: la L è quadrata, con l'asta alta quanto è lungo il piede, e il cerchio della b poggia sulla base come le altre lettere. Cambia dentro il programma e nell'icona. §3. |
+| 15 dicembre 2026 | riquadro dei numeri | Su un portatile con le scritte di Windows al 150% il video è piccolo e il riquadro dei numeri, fisso in basso a sinistra, copriva l'atleta. Adesso di partenza va da solo nell'angolo del video dove l'atleta non c'è, è un decimo più piccolo e i nomi sono corti («ginocchio dx», «tibia-piede dx»). Il menu «Riquadro dei numeri» lo fissa ancora in un angolo o lo spegne. §8. |
+| 15 dicembre 2026 | nomi dei punti | Con il video rimpicciolito (per esempio con le scritte di Windows al 150%) i nomi dei punti scritti sul video si rimpiccioliscono con lui, fino a due terzi: prima restavano grandi e coprivano l'atleta. §6. |
+| 15 dicembre 2026 | assi x, y, z | Una terna sola, come l'ISB: x in avanti, y in alto, z di traverso verso la destra dell'atleta. Il terreno ha x e z (prima x e y): lo dicono le colonne, i suggerimenti e l'aiuto della calibrazione; i campi della pianta e di «Prepara la ripresa» hanno accanto la loro lettera. Se le z del terreno sono misurate dall'altra parte, il programma lo dice. I file delle sessioni e delle scene non cambiano. §9. |
+| 15 dicembre 2026 | logo v5 | La scritta Lab è alta come Dok e ha le sue stesse aste: L, triangolo e cerchio sono un po' più grandi (linee guida dei loghi v2). Cambia dentro il programma e nell'icona, che è un quadrato nero con TEKNA sopra Lab da 64 px in su e solo Lab sotto (prima la soglia era 24 punti): così anche la voce di menu di Linux e l'icona di Windows. §3. |
+| 18 dicembre 2026 | riferimenti con il clic destro | Nel passo Scena un clic destro sul video apre accanto la scheda «Riferimento qui»: il piano, il riferimento (uno scritto e non ancora messo, o uno nuovo), le misure, di controllo e «Metti qui». Ha una lente con il video ingrandito quattro volte; un clic nella lente o Alt e le frecce affinano il punto. Su un riferimento già messo la scheda mostra le sue misure, con «Salva» e «Togli». Trascinare con il tasto destro sposta ancora il video. §9, §17. |
+| 18 dicembre 2026 | layout a 1280 × 720 | Su un portatile con le scritte di Windows al 150% (1280 × 720 punti) la prima pagina scorreva e il pannello di destra lasciava al video poco spazio. Adesso nella pagina «Che analisi fai?» i gruppi corti stanno accanto a quello prima, la colonna di destra è più stretta e il pulsante si chiama «Apri Tekna-Cam Lab…»: tutto entra senza scorrere. Su uno schermo piccolo il pannello di destra parte a 400 punti in ogni passo, e il video va dal 63 all'81%; tutte le schede ci stanno. Le righe dei riferimenti sono più corte: «Metti», «Sposta» e «+ Metti» (prima «Metti sul video», «Metti di nuovo» e «+ Metti sul video»). Con la scheda Muscoli il pannello non si allarga più. Sugli schermi grandi non cambia niente. §3, §9. |
+| 18 dicembre 2026 | 0.1 beta 2 | La seconda versione di prova. Rispetto alla 0.1 beta 1 (13 dicembre) ha: il logo v5, gli assi x, y, z come l'ISB (il terreno è x, z), il riquadro dei numeri nell'angolo dove l'atleta non c'è, i nomi dei punti che si rimpiccioliscono con il video, i riferimenti con il clic destro e la lente, la prima pagina e il pannello di destra fatti per un portatile con le scritte di Windows al 150% (le righe sopra, dal 15 dicembre). Le sessioni della beta 1 si aprono come prima. §3. |

@@ -449,6 +449,7 @@ RIQUADRO_DEGLI_ANGOLI = "riquadro_angoli"
 """La voce della presentazione della sessione con il posto, sul video, del riquadro dei numeri delle misure
 accese (`tekna-lab-angoli.md` §6.4)."""
 POSTI_DEL_RIQUADRO = {
+    "libero": "dove l'atleta non c'è",
     "alto_destra": "in alto a destra",
     "alto_sinistra": "in alto a sinistra",
     "basso_destra": "in basso a destra",
@@ -460,9 +461,10 @@ PAGELLA = "pagella"
 («prova», i loro pts) e i punti che vi hanno trovato le reti («reti»: per rete, per pts del fotogramma,
 punto → x, y, voto). Per pts e non per indice: ritagliando il video gli indici cambiano. Vedi
 `tva_core.pagella`."""
-POSTO_DI_PARTENZA = "basso_sinistra"
-"""In alto a sinistra ci sono gli eventi del fotogramma e il nome della camera, in alto a destra i
-cronometri."""
+POSTO_DI_PARTENZA = "libero"
+"""Il programma sceglie l'angolo del video dove il riquadro non copre l'atleta (scelta dell'utente del
+15/12/2026, proposta 2): su un portatile con le scritte di Windows al 150% il video è piccolo, e il riquadro
+fisso in un angolo finiva sopra l'atleta."""
 
 
 def _tratti_veri(maschera: np.ndarray) -> list[tuple[int, int]]:

@@ -589,6 +589,8 @@ class SchedaDallAlto(QWidget):
         for forma, nome in NOMI_DELLE_FORME.items():
             self.forma.addItem(nome, forma.value)
         self.forma.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.forma.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.forma.setMinimumContentsLength(12)  # nel pannello stretto il nome si accorcia
         griglia.addWidget(self.forma, 0, 1, 1, 3)
         self.corsie = QSpinBox()
         self.corsie.setRange(1, 12)
@@ -693,8 +695,8 @@ class SchedaDallAlto(QWidget):
         self.togli_segno.clicked.connect(self._togli_segno)
         for testo, campo, riga_, colonna_ in (
             ("Segno", self.nome_segno, 0, 0),
-            ("avanti", self.x_segno, 1, 0),
-            ("di traverso", self.z_segno, 1, 2),
+            ("avanti, x", self.x_segno, 1, 0),
+            ("di traverso, z", self.z_segno, 1, 2),
         ):
             etichetta = QLabel(testo)
             etichetta.setBuddy(campo)

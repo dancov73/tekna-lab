@@ -30,6 +30,7 @@ from PySide6.QtGui import (
     QPainterPath,
     QPaintEvent,
     QPen,
+    QPixmap,
     QPolygonF,
     QShortcut,
     QWheelEvent,
@@ -90,6 +91,7 @@ from tva_app.oggetti import fermo as oggetto_fermo
 from tva_app.oggetti import trascinato as oggetto_trascinato
 from tva_app.pannelli import scritta_sul_video, strato_del_punto
 from tva_app.quando import COSA_CENTRO, COSA_FORZA, COSA_VERTICALE
+from tva_app.riferimento_qui import INGRANDIMENTO_DELLA_LENTE, SchedaRiferimento
 from tva_app.tema import icona, ridisegna
 from tva_core import Operazione, Piano, Provenienza
 from tva_core.disegni import MISURE, VERTICI_FISSI, Stile, TipoDisegno
@@ -99,6 +101,10 @@ COLORE_SELEZIONATO = QColor(0, 220, 255)
 RAGGIO_PUNTO, RAGGIO_PUNTO_DELLA_RETE = 5.0, 4.0
 RAGGIO_ARTICOLAZIONE = 3.5
 """Le articolazioni dello scheletro: più piccole dei punti, che restano leggibili sopra."""
+PUNTI_DEL_NOME, PUNTI_DEL_NOME_MINIMI = 9.0, 6.5
+"""I nomi dei punti sul video, in punti tipografici: interi con il video a grandezza vera o più grande, più
+piccoli quando il video è rimpicciolito, fino al minimo. Richiesta dell'utente del 15/12/2026: con le scritte
+di Windows al 150% il video si vede al 63% e i nomi, grandi come prima, coprivano l'atleta."""
 OSSA_DELLO_SCHELETRO = (
     ("spalla", "gomito"), ("gomito", "polso"), ("spalla", "anca"), ("anca", "ginocchio"),
     ("ginocchio", "caviglia"), ("caviglia", "tallone"), ("tallone", "metatarso"), ("metatarso", "caviglia"),
@@ -215,6 +221,8 @@ class Vista(QWidget):
         """La misura scelta nell'elenco della scheda Misure: sul video si disegna più spessa."""
         self.con_il_riquadro = True
         """Il riquadro dei numeri delle misure accese: non nelle anteprime delle altre camere, piccole."""
+        self._angolo_del_riquadro = "alto_sinistra"
+        """Dove sta il riquadro dei numeri quando il suo posto è «dove l'atleta non c'è»."""
         """Griglia metrica del piano calibrato, per verificare la calibrazione a occhio."""
         self.mostra_centro_di_massa = True
         self.mostra_verticale_centro_di_massa = False
@@ -270,6 +278,13 @@ class Vista(QWidget):
         self.al_sposta_riferimento: Callable[[str, float, float], None] | None = None
         """Un riferimento trascinato e lasciato, nel passo Scena: il suo nome e il punto nel frame
         codificato. Il punto scelto nell'elenco dei punti non cambia."""
+        self.al_menu_riferimento: Callable[[tuple[float, float], str | None], None] | None = None
+        """Un clic destro fermo sul video, nel passo Scena: il punto nel frame codificato e il riferimento
+        messo che c'è sotto (None se non c'è). La finestra apre lì la scheda «Riferimento qui»."""
+        self.scheda_riferimento: SchedaRiferimento | None = None
+        """La scheda «Riferimento qui» (la crea la finestra): finché è aperta, il clic ha il suo segno."""
+        self._destro_a: QPointF | None = None
+        """Dove si è premuto il tasto destro; None se poi si è trascinato il video."""
         self.al_scegli_oggetto: Callable[[str], None] | None = None
         """Clic su un oggetto della scena: si apre il suo riquadro."""
         self.al_trascinato_oggetto: Callable[[str, str, float, float, bool], None] | None = None
@@ -680,13 +695,14 @@ class Vista(QWidget):
             self._disegna_eventi(pittore, visibile)
         pittore.setOpacity(1.0)
         if self.con_il_riquadro and vede("misure"):
-            self._disegna_riquadro_angoli(pittore, visibile, mostrate, scala, esportazione)
+            self._disegna_riquadro_angoli(pittore, adattamento, visibile, mostrate, scala, esportazione)
         pittore.setOpacity(1.0)
         if vede("eventi"):
             self._disegna_cronometri(pittore, visibile, esportazione)
         if self.mostra_fase and vede("eventi"):
             self._disegna_fase(pittore, visibile)
         if not esportazione:
+            self._disegna_clic_del_riferimento(pittore, adattamento)
             self._disegna_riferimento_in_mano(pittore, adattamento)
             self._disegna_lente_dell_oggetto(pittore, adattamento)
             self._disegna_lente_del_riferimento(pittore, adattamento)
@@ -867,7 +883,17 @@ class Vista(QWidget):
 
     def _disegna_punti(self, pittore: QPainter, adattamento: Adattamento, esportazione: bool) -> None:
         """I punti del frame e, dove la rete ha riconosciuto il corpo, lo scheletro che li unisce."""
+        pittore.save()
+        try:
+            self._disegna_i_punti(pittore, adattamento, esportazione)
+        finally:
+            pittore.restore()
+
+    def _disegna_i_punti(self, pittore: QPainter, adattamento: Adattamento, esportazione: bool) -> None:
         punti = self.punti_visibili(esportazione)
+        font = QFont(pittore.font())
+        font.setPointSizeF(max(PUNTI_DEL_NOME_MINIMI, PUNTI_DEL_NOME * min(1.0, adattamento.scala)))
+        pittore.setFont(font)  # per i nomi
 
         def centro_di(punto: PuntoNelFrame) -> QPointF:
             if self._preso is not None and self._spostato_a is not None and self._preso[0] == punto.punto:
@@ -1193,7 +1219,9 @@ class Vista(QWidget):
         ]
 
     def sistema_opzioni(self) -> None:
-        """Il riquadro delle opzioni accanto al disegno scelto, se il disegno si vede in questo frame."""
+        """Il riquadro delle opzioni accanto al disegno scelto, se il disegno si vede in questo frame. E la
+        scheda «Riferimento qui» accanto al suo clic: tutte e due seguono il video che si sposta."""
+        self.sistema_scheda_riferimento()
         if self.selezionato is not None and self.selezionato not in self.analisi.sessione.disegni:
             self.selezionato = None
         if self.selezionato is None:
@@ -1364,6 +1392,10 @@ class Vista(QWidget):
         if evento.key() == Qt.Key.Key_Escape and self.oggetto_in_mano is not None:
             if self.al_lascia_oggetto is not None:
                 self.al_lascia_oggetto()
+            return
+        scheda = self.scheda_riferimento
+        if evento.key() == Qt.Key.Key_Escape and scheda is not None and scheda.isVisible():
+            scheda.chiudi()
             return
         if evento.key() == Qt.Key.Key_Escape and self.riferimento_in_mano is not None:
             if self.al_lascia_riferimento is not None:
@@ -2579,6 +2611,7 @@ class Vista(QWidget):
     def _disegna_riquadro_angoli(
         self,
         pittore: QPainter,
+        adattamento: Adattamento,
         visibile: QRectF,
         mostrate: list[MisuraNelFrame],
         scala: float,
@@ -2587,7 +2620,7 @@ class Vista(QWidget):
         """I numeri grandi delle misure sul video, in un angolo: si leggono anche fra tanti archi."""
         righe = [
             angoli.RigaDelRiquadro(
-                f"✎ {misura.nome}" if misura.libera else misura.nome,
+                f"✎ {misura.nome}" if misura.libera else angoli.nome_breve(misura.nome),
                 angoli.valore_breve(
                     misura.valore, misura.unita, misura.ricetta.operazione in MISURE_CON_SEGNO
                 ),
@@ -2603,10 +2636,55 @@ class Vista(QWidget):
         ]
         # In basso, sopra la fase (appoggio o volo), che sta in basso al centro.
         sotto = 46.0 if self.mostra_fase and self.analisi.fase_nel_frame(self.fonte_appoggi) else 0.0
+        if not righe:
+            return
         posto = self.analisi.posto_del_riquadro
+        if posto == "libero":
+            posto = self._angolo_libero(pittore, adattamento, visibile, righe, scala, sotto, esportazione)
         if posto == "alto_destra":
             visibile = visibile.adjusted(0, self._spazio_del_pulsante(visibile, esportazione), 0, 0)
         angoli.disegna_riquadro(pittore, visibile, righe, posto, scala, sotto)
+
+    def _angolo_libero(
+        self,
+        pittore: QPainter,
+        adattamento: Adattamento,
+        visibile: QRectF,
+        righe: list[angoli.RigaDelRiquadro],
+        scala: float,
+        sotto: float,
+        esportazione: bool,
+    ) -> str:
+        """L'angolo del video dove il riquadro copre meno punti dell'atleta e, se può, non va sopra gli
+        eventi, i cronometri e le fotocellule. Resta dov'era finché lì non copre niente: non salta da un
+        angolo all'altro a ogni fotogramma."""
+        punti = [
+            self._a_widget(adattamento, punto.x, punto.y)
+            for punto in self.punti_visibili(esportazione)
+            if not punto.fisso  # i riferimenti della scena non sono l'atleta
+        ]
+        occupati = {cronometro.angolo.name.lower() for cronometro, _ in self.analisi.cronometri_da_mostrare()}
+        if self.analisi.eventi_da_mostrare():
+            occupati.add("alto_sinistra")
+        if self.mostra_fotocellule and self.analisi.fotocellule_nel_frame():
+            occupati.add("basso_sinistra")
+        aria = 10 * scala  # un po' di posto intorno: gli archi e i numeri stanno vicino ai punti
+
+        def costo(posto: str) -> float:
+            dentro = visibile
+            if posto == "alto_destra":
+                dentro = visibile.adjusted(0, self._spazio_del_pulsante(visibile, esportazione), 0, 0)
+            rettangolo = angoli.rettangolo_del_riquadro(pittore, dentro, righe, posto, scala, sotto)
+            rettangolo = rettangolo.adjusted(-aria, -aria, aria, aria)
+            coperti = sum(1 for punto in punti if rettangolo.contains(punto))
+            return coperti + (0.5 if posto in occupati else 0.0)
+
+        costi = {posto: costo(posto) for posto in angoli.ANGOLI_DEL_RIQUADRO}
+        if costi.get(self._angolo_del_riquadro, 1.0) == 0.0:
+            return self._angolo_del_riquadro
+        scelto = min(angoli.ANGOLI_DEL_RIQUADRO, key=lambda posto: costi[posto])
+        self._angolo_del_riquadro = scelto
+        return scelto
 
     def _disegna_punto_retta(
         self, pittore: QPainter, adattamento: Adattamento, misura: MisuraNelFrame, colore: QColor
@@ -2662,11 +2740,17 @@ class Vista(QWidget):
 
     def mousePressEvent(self, evento: QMouseEvent) -> None:
         self.setFocus()  # Esc e Invio per i disegni
+        scheda = self.scheda_riferimento
+        if scheda is not None and scheda.isVisible() and evento.button() == Qt.MouseButton.LeftButton:
+            scheda.chiudi()  # come un menu: un clic fuori la chiude, e basta
+            return
         con_la_mano = self.strumento == "mano" or self.mano_di_passaggio
         if evento.button() in (Qt.MouseButton.RightButton, Qt.MouseButton.MiddleButton) or (
             evento.button() == Qt.MouseButton.LeftButton and con_la_mano
         ):
             self._trascinamento = evento.position()  # trascinare l'immagine ingrandita
+            if evento.button() == Qt.MouseButton.RightButton:
+                self._destro_a = evento.position()  # fermo, è un clic: la scheda «Riferimento qui»
             self.mano_usata = self.mano_usata or self.mano_di_passaggio
             return
         if self.scelta_atleta is not None:  # finché si sceglie l'atleta il clic serve a quello
@@ -2805,6 +2889,10 @@ class Vista(QWidget):
                 else:
                     QToolTip.hideText()
             return
+        if self._destro_a is not None:
+            andato = evento.position() - self._destro_a
+            if math.hypot(andato.x(), andato.y()) > SOGLIA_CLIC_PX:
+                self._destro_a = None  # si trascina il video: lasciando non si apre niente
         if self.immagine is None:
             return
         spostamento = evento.position() - self._trascinamento
@@ -2859,6 +2947,108 @@ class Vista(QWidget):
             return
         if evento.button() in (Qt.MouseButton.RightButton, Qt.MouseButton.MiddleButton):
             self._trascinamento = None
+            premuto, self._destro_a = self._destro_a, None
+            if evento.button() == Qt.MouseButton.RightButton and premuto is not None:
+                self._clic_destro(premuto)
+
+    def _clic_destro(self, posizione: QPointF) -> None:
+        """Un clic destro fermo: nel passo Scena, la scheda «Riferimento qui». Sopra un riferimento messo la
+        scheda è sua, e il punto è il suo; altrove è il punto cliccato."""
+        if not self.solo_scena or self.al_menu_riferimento is None or not self.tap_possibile:
+            return
+        if not self._si_vede_il_punto(True):
+            self._punti_spenti("guide")  # un riferimento non si mette dove non si vede
+            return
+        sotto = self._riferimento_sotto(posizione)
+        punto = next((p for p in self.analisi.punti_da_mostrare() if p.punto == sotto), None)
+        dove = (float(punto.x), float(punto.y)) if punto is not None else self._nel_frame(posizione)
+        if dove is None:
+            return  # fuori dall'immagine
+        self.al_menu_riferimento(dove, sotto if punto is not None else None)
+
+    def lente_attorno(self, dove: tuple[float, float], lato: int, volte: float = 4.0) -> QPixmap | None:
+        """Il video ingrandito attorno al punto `dove` del frame codificato, `volte` più grande di come si
+        vede a schermo, in un quadrato di `lato` pixel con il mirino al centro: la lente della scheda
+        «Riferimento qui»."""
+        immagine, adattamento = self.immagine_mostrata(), self._adattamento()
+        if immagine is None or adattamento is None:
+            return None
+        qui = self._a_widget(adattamento, *dove)
+        pezzo = lato / volte / adattamento.scala  # in pixel dell'immagine
+        sorgente = QRectF(
+            (qui.x() - adattamento.scostamento_x) / adattamento.scala - pezzo / 2,
+            (qui.y() - adattamento.scostamento_y) / adattamento.scala - pezzo / 2,
+            pezzo,
+            pezzo,
+        )
+        rapporto = self.devicePixelRatioF()
+        lente = QPixmap(round(lato * rapporto), round(lato * rapporto))
+        lente.setDevicePixelRatio(rapporto)
+        lente.fill(QColor(24, 24, 24))
+        pittore = QPainter(lente)
+        pittore.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, False)  # pixel nitidi
+        pittore.drawImage(QRectF(0, 0, lato, lato), immagine, sorgente)
+        pittore.setRenderHint(QPainter.RenderHint.Antialiasing)
+        centro = QPointF(lato / 2, lato / 2)
+        for avanti, in_alto in ((1, 0), (-1, 0), (0, 1), (0, -1)):  # il mirino, aperto al centro
+            da = centro + QPointF(avanti * 6, in_alto * 6)
+            a = centro + QPointF(avanti * lato / 2, in_alto * lato / 2)
+            pittore.setPen(QPen(QColor(0, 0, 0, 170), 2.6))
+            pittore.drawLine(da, a)
+            pittore.setPen(QPen(COLORE_OGGETTO, 1.2))
+            pittore.drawLine(da, a)
+        pittore.end()
+        return lente
+
+    def sistema_scheda_riferimento(self) -> None:
+        """La scheda «Riferimento qui» a sinistra del suo clic (a destra, se a sinistra non c'è posto),
+        dentro il video, con la lente com'è il video adesso."""
+        scheda, adattamento = self.scheda_riferimento, self._adattamento()
+        if scheda is None or not scheda.isVisible() or adattamento is None:
+            return
+        scheda.mostra_lente(self.lente_attorno(scheda.dove, scheda.lente.width(), INGRANDIMENTO_DELLA_LENTE))
+        scheda.adjustSize()
+        qui = self._a_widget(adattamento, *scheda.dove)
+        larghezza, altezza = scheda.width(), scheda.height()
+        x = qui.x() - larghezza - 26
+        if x < 8:
+            x = qui.x() + 26
+        y = qui.y() - 40
+        x = min(max(x, 8), max(self.width() - larghezza - 8, 8))
+        y = min(max(y, 8), max(self.height() - altezza - 8, 8))
+        scheda.move(round(x), round(y))
+        scheda.raise_()
+
+    def affina_scheda_riferimento(self, dx: float, dy: float, del_video: bool = False) -> None:
+        """Il punto della scheda «Riferimento qui» di (dx, dy) sullo schermo: in pixel dello schermo, o
+        (`del_video`) del video com'è a schermo, girato e allo specchio. Fuori dall'immagine non va."""
+        scheda, adattamento = self.scheda_riferimento, self._adattamento()
+        if scheda is None or adattamento is None:
+            return
+        passo = adattamento.scala if del_video else 1.0
+        qui = self._a_widget(adattamento, *scheda.dove) + QPointF(dx * passo, dy * passo)
+        nuovo = self._nel_frame(qui)
+        if nuovo is None:
+            return
+        scheda.dove = nuovo
+        scheda.mostra_lente(self.lente_attorno(nuovo, scheda.lente.width(), INGRANDIMENTO_DELLA_LENTE))
+        self.update()
+
+    def _disegna_clic_del_riferimento(self, pittore: QPainter, adattamento: Adattamento) -> None:
+        """Finché la scheda «Riferimento qui» è aperta: un anello con il mirino dove andrà il riferimento."""
+        scheda = self.scheda_riferimento
+        if scheda is None or not scheda.isVisible():
+            return
+        qui = self._a_widget(adattamento, *scheda.dove)
+        pittore.save()
+        pittore.setOpacity(1.0)
+        pittore.setBrush(Qt.BrushStyle.NoBrush)
+        for colore, spessore in ((QColor(0, 0, 0, 160), 4.0), (COLORE_OGGETTO, 2.0)):
+            pittore.setPen(QPen(colore, spessore))
+            pittore.drawEllipse(qui, 9, 9)
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                pittore.drawLine(qui + QPointF(dx * 5, dy * 5), qui + QPointF(dx * 13, dy * 13))
+        pittore.restore()
 
 
 class Anteprima(Vista):

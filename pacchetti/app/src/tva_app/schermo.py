@@ -28,6 +28,14 @@ def entra_nello_schermo(larghezza_libera: int, altezza_libera: int) -> bool:
     return larghezza_libera >= LARGHEZZA and altezza_libera >= ALTEZZA + BORDI_A // 2
 
 
+def schermo_piccolo(finestra: QWidget) -> bool:
+    """La finestra principale è più stretta della sua misura, o lo è lo schermo: un portatile, o le scritte
+    di Windows al 125 o al 150%. Lì il pannello di destra parte stretto e il resto va al video."""
+    libero = spazio_libero(finestra)
+    larghezza = finestra.width() if libero is None else min(finestra.width(), libero.width())
+    return larghezza < LARGHEZZA
+
+
 def mostra(finestra: QWidget) -> None:
     """La finestra principale alla sua misura, o a tutto schermo se lo schermo è più piccolo."""
     libero = spazio_libero(finestra)

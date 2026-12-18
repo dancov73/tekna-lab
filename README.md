@@ -3,7 +3,7 @@
 Software desktop per l'analisi 2D di video e sensori dello sprint, modulo di K3IRON. Fino al 4 novembre
 2026 si chiamava Tekna Videoanalisi: la sigla `tva` dei pacchetti e dei file di sessione viene da lì.
 Il manuale completo del programma è in `tekna-lab-manuale.md`, una guida breve in inglese in
-`tekna-lab-quick-guide.md`.
+`tekna-lab-quick-guide.md`, le novità di ogni versione in `CHANGELOG.md`.
 
 Il lavoro di tutti i giorni sta in un repository privato; in quello pubblico c'è una copia del codice per ogni
 versione uscita.
@@ -77,7 +77,8 @@ Con "Visibilità…" si decide per quanto un punto, una misura, il centro di mas
 restano visibili dopo il loro frame: sempre, per N frame, per N secondi, fino a un evento, mai.
 Fuori dal loro frame sono disegnati sbiaditi e non entrano nei calcoli.
 Nel passo *Scena*, scheda *Camera e piani*, si fa la calibrazione di scena (piano della corsa o
-terreno), prima di sincronizzare e di segnare: per ogni riferimento si scrivono x e y in metri e lo
+terreno), prima di sincronizzare e di segnare: per ogni riferimento si scrivono x e y in metri (sul
+terreno x e z: gli assi sono quelli dell'ISB, x avanti, y in alto, z verso la destra dell'atleta) e lo
 si mette con un clic sul video. Le misure passano in centimetri e la "griglia di verifica" mostra
 il piano calibrato sul video. Nella stessa scheda stanno verso di corsa, profilo ottico e camera
 nello spazio; nella scheda *Oggetti* gli oggetti della scena.

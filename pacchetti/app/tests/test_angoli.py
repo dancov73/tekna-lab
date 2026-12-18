@@ -12,7 +12,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtGui import QColor, QImage
 from PySide6.QtWidgets import QApplication
 
-from tva_app.angoli import ElencoMisure, RigaMisura, colore, gruppo, valore_breve
+from tva_app.angoli import ElencoMisure, RigaMisura, colore, gruppo, nome_breve, valore_breve
 from tva_app.controllo import POSTO_DI_PARTENZA, TIPI_MISURA_LIBERA, Analisi, convenzione
 from tva_app.tipo import scheda_del_tipo
 from tva_app.visibilita import Durata
@@ -192,6 +192,41 @@ def test_sul_video_l_arco_il_numero_e_il_riquadro(applicazione, analisi):
     assert arancioni(immagine, 600, 900) > 10  # il numero grande nel riquadro, in alto a destra
     analisi.imposta_posto_del_riquadro("spento")
     assert arancioni(disegnata(), 600, 900) == 0
+
+
+def test_nel_riquadro_i_nomi_corti():
+    assert nome_breve("angolo interno ginocchio dx") == "ginocchio dx"
+    assert nome_breve("angolo tibia-piede sx") == "tibia-piede sx"
+    assert nome_breve("inclinazione busto dx") == "inclinazione busto dx"
+    assert nome_breve("separazione cosce") == "separazione cosce"
+
+
+def test_il_riquadro_va_dove_l_atleta_non_c_e(applicazione, analisi):
+    """Su un portatile con le scritte di Windows al 150% il video è piccolo: il riquadro in un angolo fisso
+    finiva sopra l'atleta. Di partenza va nell'angolo libero, e resta lì finché l'atleta non ci arriva."""
+    from tva_app.vista import Vista
+
+    def atleta(frame, x, y=60):
+        _metti(analisi, frame, _gamba("dx", (x, y), 25, 140) | {"spalla dx": (x + 4, y - 45)})
+
+    atleta(0, 60)  # a sinistra, fin quasi in cima
+    atleta(1, 270)  # a destra
+    atleta(2, 160, 112)  # in mezzo e più in basso: i due angoli in alto sono liberi
+    for chiave in analisi.nomi_misure():
+        analisi.metti_sul_video(chiave, chiave == "angolo interno ginocchio dx")
+    vista = Vista(analisi, 0, lambda *a: None)
+    assert analisi.posto_del_riquadro == POSTO_DI_PARTENZA == "libero"
+
+    def angolo_nel(frame):
+        analisi.vai(frame)
+        immagine = QImage(320, 180, QImage.Format.Format_RGB32)
+        immagine.fill(QColor("#26332D"))
+        vista.disegna_su(immagine)
+        return vista._angolo_del_riquadro
+
+    assert angolo_nel(0) == "alto_destra"
+    assert angolo_nel(2) == "alto_destra"  # anche in alto a sinistra sarebbe libero: non salta
+    assert angolo_nel(1) == "alto_sinistra"
 
 
 # --------------------------------------------------------------------------- nelle schede dei tipi

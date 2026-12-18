@@ -23,7 +23,7 @@ from PySide6.QtWidgets import QApplication, QDialog, QMessageBox, QTabWidget
 import tva_app.finestra as modulo_finestra
 import tva_app.modello as modello_app
 from tva_app.controllo import Analisi
-from tva_app.finestra import LARGHEZZA_PANNELLO, LARGHEZZA_PANNELLO_CON_MUSCOLI, Finestra
+from tva_app.finestra import LARGHEZZA_PANNELLO, Finestra
 from tva_app.modello import (
     DA_TEKNA_LAB,
     LISTE_DEI_TIPI,
@@ -772,7 +772,7 @@ def test_dalla_scheda_muscoli_si_calcola_il_modello_e_le_curve_vanno_nei_grafici
     analisi, scheda = finestra.analisi, finestra.scheda_muscoli
     schede = _apri_muscoli(finestra)
     assert schede.isTabVisible(schede.currentIndex())
-    assert finestra.pannello_dei_passi.minimumWidth() == LARGHEZZA_PANNELLO_CON_MUSCOLI
+    assert finestra.pannello_dei_passi.minimumWidth() == LARGHEZZA_PANNELLO  # la scheda in più non lo allarga
     assert "da calcolare" in scheda.segno_stato.text() and "✓" in scheda.serve.text()
     assert scheda.calcola.isVisible() and scheda.calcola.isEnabled() and scheda.calcola.text() == "Calcola"
     assert not scheda.ferma.isVisible() and not scheda.scarica.isVisible() and not scheda.barra.isVisible()

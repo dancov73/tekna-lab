@@ -196,7 +196,16 @@ from tva_app.pannelli import (
     scambia_tutto,
     spenti,
 )
-from tva_app.piani import SchedaPiani, metti_riferimento, scena_pronta, stato_del_piano
+from tva_app.piani import (
+    NOMI_DEI_PIANI,
+    SchedaPiani,
+    metti_qui,
+    metti_riferimento,
+    riferimenti,
+    scena_pronta,
+    stato_del_piano,
+    togli_riferimento,
+)
 from tva_app.piani import prossimo_da_mettere as prossimo_riferimento
 from tva_app.prepara import apri_prepara
 from tva_app.quando import (
@@ -210,6 +219,7 @@ from tva_app.quando import (
     disegno_della_cosa,
     freccia_della_cosa,
 )
+from tva_app.riferimento_qui import SchedaRiferimento
 from tva_app.riproduzione import ETICHETTE_VELOCITA, VELOCITA, Riproduzione
 from tva_app.ritaglio import PannelloRitaglio
 from tva_app.salvataggi import (
@@ -221,6 +231,7 @@ from tva_app.salvataggi import (
     scrivi_o_avvisa,
 )
 from tva_app.scena import FinestraScena
+from tva_app.schermo import schermo_piccolo
 from tva_app.storia import Storia
 from tva_app.tema import (
     ARANCIONE,
@@ -320,12 +331,12 @@ PASSI = (
 """I passi del lavoro, in alto: chiave, nome, titolo del pannello, spiegazione. Si va avanti in ordine,
 ma ogni passo si apre quando serve."""
 PASSO_INIZIALE = "segna"
-LARGHEZZA_PANNELLO = 440
+LARGHEZZA_PANNELLO = 400
+"""La larghezza minima del pannello di destra, e quella con cui parte su uno schermo piccolo (1280 punti
+di un portatile con Windows al 150%, scelta AZ1 dell'utente del 18/12/2026): tutto ci sta; nel passo
+Analizza le ultime schede si raggiungono con le frecce."""
 ALTEZZA_SEGNAPOSTO = 52
 """La riga che resta al posto del video quando la scena è su un'altra finestra."""
-LARGHEZZA_PANNELLO_CON_MUSCOLI = 500
-"""La larghezza minima del pannello di destra: le schede del passo Analizza ci stanno senza frecce per
-scorrerle, sei di solito e sette quando c'è «Muscoli»."""
 ZOOM_SUL_PIEDE = 4.0
 """Nel giro degli appoggi il video si ingrandisce sul piede almeno così (quattro volte l'immagine intera)."""
 RITARDO_COPIA_MS = 40
@@ -367,6 +378,17 @@ class LavoroScheletro(QObject):
             esito = errore
         with suppress(RuntimeError):  # la finestra si è chiusa nel frattempo: non c'è più a chi dirlo
             self.finito.emit(dati, esito)
+
+
+class PannelloDelPasso(QWidget):
+    """Il pannello di destra. Sugli schermi piccoli parte alla sua larghezza minima, così il video ha più
+    spazio; sugli altri, largo quanto chiede. Il bordo si trascina sempre."""
+
+    def sizeHint(self) -> QSize:
+        misura = super().sizeHint()
+        if schermo_piccolo(self.window()):
+            misura.setWidth(self.minimumWidth())
+        return misura
 
 
 class Finestra(QMainWindow):
@@ -1006,7 +1028,7 @@ class Finestra(QMainWindow):
         return Benvenuto(
             apri=(
                 ("Apri video…", "Ctrl+O", self._apri_video),
-                ("Apri registrazione Tekna-Cam Lab…", "Ctrl+Maiusc+L", self._scegli_registrazione_lab),
+                ("Apri Tekna-Cam Lab…", "Ctrl+Maiusc+L", self._scegli_registrazione_lab),
                 ("Prepara la ripresa…", "", lambda: self._prepara(None)),
             ),
             riprendi=("Apri sessione…", "Ctrl+Maiusc+O", self._apri_sessione),
@@ -1831,6 +1853,12 @@ class Finestra(QMainWindow):
         self.vista.al_metti_riferimento = self._metti_riferimento
         self.vista.al_lascia_riferimento = lambda: self._prendi_riferimento(None)
         self.vista.al_sposta_riferimento = self._sposta_riferimento
+        self.vista.al_menu_riferimento = self._riferimento_qui
+        self.scheda_riferimento = self.vista.scheda_riferimento = SchedaRiferimento(self.vista)
+        self.scheda_riferimento.al_metti = self._metti_dalla_scheda
+        self.scheda_riferimento.al_togli = self._togli_dalla_scheda
+        self.scheda_riferimento.al_chiudi = self._scheda_riferimento_chiusa
+        self.scheda_riferimento.al_sposta = self.vista.affina_scheda_riferimento
         self.vista.al_lascia_oggetto = lambda: self._prendi_oggetto(None)
         self.vista.al_scegli_oggetto = self._scegli_oggetto_dal_video
         self.vista.al_trascinato_oggetto = self._oggetto_trascinato
@@ -2534,9 +2562,9 @@ class Finestra(QMainWindow):
             ),
             "racconta": self._pagina_racconta(),
         }
-        pannello = QWidget()
+        pannello = PannelloDelPasso()
         pannello.setObjectName("pannello")
-        pannello.setMinimumWidth(LARGHEZZA_PANNELLO)  # sei schede nel passo Analizza, senza frecce
+        pannello.setMinimumWidth(LARGHEZZA_PANNELLO)
         self.pannello_dei_passi = pannello
         colonna = QVBoxLayout(pannello)
         colonna.setContentsMargins(14, 14, 14, 12)
@@ -2968,7 +2996,9 @@ class Finestra(QMainWindow):
         colonna.addLayout(riga_metri)
 
         riga = QHBoxLayout()
-        riga.addWidget(QLabel("<b>Misure</b> (valori nel frame)"), 1)
+        titolo = QLabel("<b>Misure</b> (valori nel frame)")
+        titolo.setWordWrap(True)  # nel pannello stretto va a capo, e i pulsanti restano interi
+        riga.addWidget(titolo, 1)
         riga.addWidget(QLabel("sul video:"))
         self.quelli_del_tipo = self._pulsante("quelli del tipo", self._quelli_del_tipo)
         self.quelli_del_tipo.setToolTip(
@@ -3036,6 +3066,10 @@ class Finestra(QMainWindow):
         riga.addWidget(QLabel("<b>Appoggi e voli</b>"))
         self.fonte_appoggi = QComboBox()
         self.fonte_appoggi.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.fonte_appoggi.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.fonte_appoggi.setMinimumContentsLength(10)
         for chiave, testo in FONTI_APPOGGI.items():
             self.fonte_appoggi.addItem(testo, chiave)
         self.fonte_appoggi.setToolTip(
@@ -3155,6 +3189,56 @@ class Finestra(QMainWindow):
         _pronto, stato = stato_del_piano(self.analisi, self.scheda_piani.piano)
         self.statusBar().showMessage(f"{nome} spostato · {stato} · Ctrl+Z per tornare indietro", 8000)
 
+    def _riferimento_qui(self, dove: tuple[float, float], sotto: str | None) -> None:
+        """Il clic destro fermo sul video, nel passo Scena: accanto, la scheda «Riferimento qui». Il piano è
+        quello aperto nel pannello; su un riferimento che sta solo nell'altro piano, l'altro. Il riferimento
+        che si aveva in mano si lascia, e la scheda lo propone."""
+        in_mano = self.vista.riferimento_in_mano
+        self._ferma_riproduzione(aggiorna=False)
+        if in_mano is not None:
+            self.vista.inizia_riferimento(None)
+        if self.vista.oggetto_in_mano is not None:
+            self.vista.inizia_oggetto(None)
+        self.scheda_piani.conferma()
+        piano = self.scheda_piani.piano
+        if sotto is not None and not any(r.nome == sotto for r in riferimenti(self.analisi, piano)):
+            altro = Piano.TERRENO if piano is Piano.MOTO else Piano.MOTO
+            if any(r.nome == sotto for r in riferimenti(self.analisi, altro)):
+                piano = altro
+        self.scheda_riferimento.apri(self.analisi, piano, dove, sul=sotto, preferito=in_mano)
+        self.vista.sistema_scheda_riferimento()
+        self._aggiorna()
+
+    def _metti_dalla_scheda(
+        self, piano: Piano, nome: str, x: float, y: float, controllo: bool, dove: tuple[float, float] | None
+    ) -> None:
+        """«Metti qui» nella scheda del clic destro: il riferimento con le sue misure, lì. Il pannello passa
+        al suo piano."""
+        nome = metti_qui(self.analisi, piano, nome, x, y, controllo, dove)
+        if self.scheda_piani.piano is not piano:
+            self.scheda_piani.scegli_piano(piano)
+        self._aggiorna()
+        _pronto, stato = stato_del_piano(self.analisi, piano)
+        if dove is None:  # sul riferimento stesso: cambiano solo le misure
+            messaggio = f"{nome}: misure scritte · {stato} · Ctrl+Z per tornare indietro"
+        else:
+            messaggio = f"{nome} messo · {stato} · Ctrl+Z per tornare indietro"
+        self.statusBar().showMessage(messaggio, 15000)
+
+    def _togli_dalla_scheda(self, piano: Piano, nome: str) -> None:
+        """«Togli» nella scheda del clic destro: il riferimento esce dal piano, come con × nel pannello."""
+        togli_riferimento(self.analisi, piano, nome)
+        if self.scheda_piani.piano is not piano:
+            self.scheda_piani.scegli_piano(piano)
+        self._aggiorna()
+        self.statusBar().showMessage(
+            f"{nome} tolto dai riferimenti del {NOMI_DEI_PIANI[piano]} · Ctrl+Z per tornare indietro", 8000
+        )
+
+    def _scheda_riferimento_chiusa(self) -> None:
+        self.vista.setFocus()  # Esc e le frecce tornano al video
+        self.vista.update()
+
     def _aggiorna_metri(self) -> None:
         """Nella scheda Misure, della calibrazione una riga: com'è il piano della corsa."""
         _pronto, stato = stato_del_piano(self.analisi, Piano.MOTO)
@@ -3184,6 +3268,8 @@ class Finestra(QMainWindow):
             self._vista_dall_alto(False)
         if self.vista.riferimento_in_mano is not None and not nella_scena:
             self.vista.inizia_riferimento(None)
+        if not nella_scena:
+            self.scheda_riferimento.chiudi()
         schede, posto = self._posto_della_scena
         si_vede = ha_oggetti(self.analisi)
         if schede.isTabVisible(posto) != si_vede:
@@ -3519,6 +3605,7 @@ class Finestra(QMainWindow):
         for testo, ms in (("◀ 10 ms", -10), ("◀ 1 ms", -1), ("1 ms ▶", 1), ("10 ms ▶", 10)):
             pulsante = self._pulsante(testo, lambda _=False, m=ms: self._sposta_segnale_scelto(m))
             pulsante.setToolTip("Fa scorrere la traccia del sensore scelto rispetto al video")
+            pulsante.setStyleSheet("padding: 5px 6px")  # i quattro stanno nel pannello stretto
             riga.addWidget(pulsante)
         colonna.addLayout(riga)
         colonna.addWidget(
@@ -3656,7 +3743,7 @@ class Finestra(QMainWindow):
 
     def _mostra_scheda_muscoli(self) -> None:
         """La scheda Muscoli c'è se il modello si può calcolare su questo PC, o se la sessione ne ha già
-        uno. Con lei il pannello è un po' più largo: sette schede, senza frecce per scorrerle."""
+        uno."""
         if self.scheda_muscoli is None or not hasattr(self, "_posto_dei_muscoli"):
             return
         self._motore_alla_scheda()
@@ -3667,9 +3754,6 @@ class Finestra(QMainWindow):
         if schede.isTabVisible(posto) != si_vede:
             schede.setTabVisible(posto, si_vede)
         self.scheda_del_tipo.con_il_modello = si_vede  # i suoi numeri dei muscoli, se si possono avere
-        larghezza = LARGHEZZA_PANNELLO_CON_MUSCOLI if si_vede else LARGHEZZA_PANNELLO
-        if self.pannello_dei_passi.minimumWidth() != larghezza:
-            self.pannello_dei_passi.setMinimumWidth(larghezza)
 
     # ----------------------------------------------------------------------- la scena su un'altra finestra
 

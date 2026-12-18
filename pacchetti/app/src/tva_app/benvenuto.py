@@ -68,8 +68,8 @@ class Tessera(QPushButton):
         self.setCheckable(True)
         self.setEnabled(tipo.pronto)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.setMinimumWidth(205)
-        self.setFixedHeight(80)
+        self.setMinimumWidth(185)
+        self.setFixedHeight(74)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setAccessibleName(tipo.nome)
         self.setToolTip(tipo.guarda if tipo.pronto else f"{tipo.guarda}: non si può ancora scegliere")
@@ -122,8 +122,8 @@ class Benvenuto(QWidget):
         pagina = QWidget()
         pagina.setObjectName("benvenuto")
         riga = QHBoxLayout(pagina)
-        riga.setContentsMargins(24, 28, 24, 20)
-        riga.setSpacing(36)
+        riga.setContentsMargins(24, 14, 24, 10)
+        riga.setSpacing(28)
         riga.addStretch(1)
         riga.addWidget(self._tipi(), 100)
         riga.addWidget(self._aperture(apri, riprendi))
@@ -144,11 +144,11 @@ class Benvenuto(QWidget):
         blocco.setMaximumWidth(1180)
         colonna = QVBoxLayout(blocco)
         colonna.setContentsMargins(0, 0, 0, 0)
-        colonna.setSpacing(12)
+        colonna.setSpacing(6)
         marchio = QLabel()
-        marchio.setPixmap(logo(52))
+        marchio.setPixmap(logo(40))
         testi = QVBoxLayout()
-        testi.setSpacing(2)
+        testi.setSpacing(0)
         testi.addWidget(_etichetta("Che analisi fai?", "benvenuto"))
         testi.addWidget(
             _etichetta(
@@ -159,29 +159,34 @@ class Benvenuto(QWidget):
             )
         )
         testa = QHBoxLayout()
-        testa.setSpacing(16)
+        testa.setSpacing(14)
         testa.addWidget(marchio, 0, Qt.AlignmentFlag.AlignVCenter)
         testa.addLayout(testi, 1)
         colonna.addLayout(testa)
         griglia = QGridLayout()
         griglia.setHorizontalSpacing(12)
-        griglia.setVerticalSpacing(8)
+        griglia.setVerticalSpacing(6)
         for colonna_ in range(COLONNE):
             griglia.setColumnStretch(colonna_, 1)
         self.gruppo = QButtonGroup(self)
         self.tessere: dict[str, Tessera] = {}
-        riga = 0
+        # I gruppi a fasce: uno corto va accanto a quello prima, se nella riga c'è posto (scelta AY1
+        # dell'utente del 18/12/2026: così la pagina sta tutta in 1280 × 640 punti, Windows al 150%).
+        fascia, accanto, righe_di_tessere = 0, 0, 0
         for gruppo in GRUPPI_DI_ANALISI:
-            occhiello = _etichetta(gruppo.upper(), "occhiello")
-            occhiello.setContentsMargins(0, 8, 0, 0)
-            griglia.addWidget(occhiello, riga, 0, 1, COLONNE)
             tipi = [tipo for tipo in TIPI_DI_ANALISI if tipo.gruppo == gruppo]
+            if accanto and accanto + len(tipi) > COLONNE:  # accanto non ci sta: una fascia nuova, sotto
+                fascia, accanto, righe_di_tessere = fascia + 1 + righe_di_tessere, 0, 0
+            occhiello = _etichetta(gruppo.upper(), "occhiello")
+            occhiello.setContentsMargins(0, 6, 0, 0)
+            griglia.addWidget(occhiello, fascia, accanto, 1, min(len(tipi), COLONNE))
             for n, tipo in enumerate(tipi):
                 tessera = Tessera(tipo)
                 self.gruppo.addButton(tessera)
                 self.tessere[tipo.chiave] = tessera
-                griglia.addWidget(tessera, riga + 1 + n // COLONNE, n % COLONNE)
-            riga += 1 + -(-len(tipi) // COLONNE)
+                griglia.addWidget(tessera, fascia + 1 + n // COLONNE, accanto + n % COLONNE)
+            righe_di_tessere = max(righe_di_tessere, -(-len(tipi) // COLONNE))
+            accanto += len(tipi)
         self.gruppo.buttonClicked.connect(lambda tessera: self.scegli(tessera.tipo.chiave))
         colonna.addLayout(griglia)
         colonna.addStretch(1)
@@ -189,10 +194,10 @@ class Benvenuto(QWidget):
 
     def _aperture(self, apri: Sequence[Apertura], riprendi: Apertura) -> QWidget:
         blocco = QWidget()
-        blocco.setFixedWidth(400)
+        blocco.setFixedWidth(320)
         colonna = QVBoxLayout(blocco)
-        colonna.setContentsMargins(0, 84, 0, 0)  # all'altezza della prima riga di tessere
-        colonna.setSpacing(14)
+        colonna.setContentsMargins(0, 66, 0, 0)  # all'altezza del primo gruppo di tessere
+        colonna.setSpacing(10)
         scelto = self._riquadro("HAI SCELTO")
         scelto.setProperty("scelto", "si")
         self.nome_scelto = _etichetta(ruolo="titolo", a_capo=True)
@@ -287,7 +292,7 @@ class Benvenuto(QWidget):
         testo, tasti, azione = voce
         pulsante = QPushButton(f"{testo}    {tasti}")
         pulsante.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        pulsante.setMinimumHeight(44)
+        pulsante.setMinimumHeight(38)
         if primario:
             pulsante.setProperty("tipo", "primario")
         pulsante.clicked.connect(azione)

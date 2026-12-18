@@ -464,8 +464,9 @@ class FinestraPrepara(QDialog):
             "Girata in pianta: in più verso il verso di corsa, zero dritta verso l'asse"
         )
         for chiave, testo, campo_, riga_, col in (
-            ("x_m", "Avanti", self.x_camera, 0, 0), ("z_m", "Dall'asse", self.z_camera, 0, 2),
-            ("alta_m", "Alta", self.alta_camera, 1, 0), ("girata_gradi", "Girata", self.girata_camera, 1, 2),
+            ("x_m", "Avanti, x", self.x_camera, 0, 0), ("z_m", "Dall'asse, z", self.z_camera, 0, 2),
+            ("alta_m", "Alta, y", self.alta_camera, 1, 0),
+            ("girata_gradi", "Girata", self.girata_camera, 1, 2),
         ):  # fmt: skip
             campo_.valueChanged.connect(
                 lambda _v, chiave=chiave, campo_=campo_: self._camera_scritta(chiave, campo_)
@@ -538,8 +539,8 @@ class FinestraPrepara(QDialog):
         self.togli_segno.clicked.connect(self._togli_segno)
         for testo, campo_, riga_, col in (
             ("Segno", self.nome_segno, 0, 0),
-            ("avanti", self.x_segno, 1, 0),
-            ("di traverso", self.z_segno, 1, 2),
+            ("avanti, x", self.x_segno, 1, 0),
+            ("di traverso, z", self.z_segno, 1, 2),
         ):
             etichetta = QLabel(testo)
             etichetta.setBuddy(campo_)

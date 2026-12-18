@@ -657,6 +657,8 @@ class TendinaReti(QComboBox):
         self.al_apri = al_apri
         self.setItemDelegate(DelegatoRete(self))
         self.view().setMinimumWidth(440)
+        self.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.setMinimumContentsLength(14)  # chiusa, nel pannello stretto il nome si accorcia
 
     def showPopup(self) -> None:
         self.al_apri()

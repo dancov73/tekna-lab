@@ -86,13 +86,14 @@ def test_lo_zoom_va_a_passi_piccoli_con_la_rotella_le_dita_e_i_tasti(finestra):
     vista = finestra.vista
     assert vista.percentuale.text() == f"{vista.percentuale_di_zoom()}%"
     intera = vista.percentuale_di_zoom()
+    esatta = vista._adattamento().scala * 100  # non arrotondata: si arrotonda solo alla fine
     _rotella(vista, 1)  # uno scatto di rotella con Ctrl
     assert vista.inquadratura.zoom == pytest.approx(PASSO_ZOOM)
     _rotella(vista, 0.25)  # il trackpad manda pezzi di scatto: lo zoom segue le dita
     assert vista.inquadratura.zoom == pytest.approx(PASSO_ZOOM**1.25)
     _pizzico(vista, 0.5)  # le due dita che si allargano
     assert vista.inquadratura.zoom == pytest.approx(PASSO_ZOOM**1.25 * 1.5)
-    assert vista.percentuale.text() == f"{round(intera * vista.inquadratura.zoom)}%"
+    assert vista.percentuale.text() == f"{round(esatta * vista.inquadratura.zoom)}%"
 
     vista.azzera_zoom()
     QTest.keyClick(finestra, Qt.Key.Key_Plus)

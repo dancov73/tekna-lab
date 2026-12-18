@@ -40,7 +40,12 @@ from tva_app.controllo import Analisi
 from tva_app.oggetti import camera, stato_della_camera
 from tva_app.tema import ARANCIONE, TESTO_TENUE, ridisegna
 from tva_core import ErroreCalibrazione, Piano, RiferimentoTraccia, Verso
-from tva_core.prospettiva import SCRIVI_LA_RIPRESA, TIPI_SENZA_PROSPETTIVA, FonteDelCentro
+from tva_core.prospettiva import (
+    SCRIVI_LA_RIPRESA,
+    TIPI_SENZA_PROSPETTIVA,
+    FonteDelCentro,
+    segno_del_terreno,
+)
 
 NOMI_DEI_PIANI = {Piano.MOTO: "piano della corsa", Piano.TERRENO: "terreno"}
 AIUTO_PIANO = {
@@ -50,16 +55,22 @@ AIUTO_PIANO = {
         "lungo la pista, x è la distanza dalla partenza in tutte."
     ),
     Piano.TERRENO: (
-        "Segni sul terreno: linee, coni, nastro. x: in avanti nel verso di corsa (m); y: di traverso (m). "
-        "Vale solo per punti che stanno al suolo."
+        "Segni sul terreno: linee, coni, nastro. x: in avanti nel verso di corsa (m); z: di traverso, in più "
+        "verso la destra dell'atleta (m). Vale solo per punti che stanno al suolo."
     ),
 }
+"""Gli assi sono quelli dell'ISB (Wu e Cavanagh 1995): x in avanti, y in alto, z di traverso verso la destra
+di chi corre, una terna sola per i due piani (scelta dell'utente del 15/12/2026). Il piano della corsa ha x e
+y, il terreno x e z."""
 PER_CALCOLARE, SENZA_CONTROLLO = 4, 6
 """Quanti riferimenti servono perché la calibrazione valga, e quanti perché se ne sappia l'errore senza un
 punto di controllo (`tva_core.calibrazione`)."""
 PREFISSO_DEL_NOME = "R"
-LARGHEZZE = {"segno": 14, "misura": 64, "controllo": 34, "azione": 116, "togli": 28}
-"""Le colonne del riquadro dei riferimenti, in pixel: le righe e l'intestazione restano allineate."""
+LARGHEZZE = {"segno": 14, "misura": 50, "controllo": 30, "azione": 66, "togli": 28}
+"""Le colonne del riquadro dei riferimenti, in pixel: le righe e l'intestazione restano allineate. Ci stanno
+in un pannello di 400 punti (`tva_app.finestra.LARGHEZZA_PANNELLO`)."""
+LARGHEZZA_ETICHETTA = 88
+"""Le parole a sinistra delle righe della camera: «Camera», «Verso di corsa», «Profilo ottico»."""
 GRIGLIA = "vista/griglia"
 VERDE = "#7FD39A"
 CHIARO = "#FFD9A0"
@@ -75,7 +86,8 @@ class RiferimentoDelPiano:
     nome: str
     x: float
     y: float
-    """Le sue misure in metri, scritte dal coach."""
+    """Le sue misure in metri, scritte dal coach. La seconda è la y (in alto) sul piano della corsa, la z (di
+    traverso) sul terreno."""
     controllo: bool
     """Non entra nel calcolo: dice di quanto sbaglia la calibrazione."""
     posto: tuple[float, float] | None
@@ -183,6 +195,28 @@ def metti_riferimento(analisi: Analisi, nome: str, x: float, y: float) -> None:
         analisi.punto_corrente = prima
 
 
+def metti_qui(
+    analisi: Analisi,
+    piano: Piano,
+    nome: str,
+    x: float,
+    y: float,
+    controllo: bool,
+    dove: tuple[float, float] | None,
+) -> str:
+    """Dalla scheda del clic destro sul video: il riferimento del piano con queste misure, già scritto o
+    nuovo (senza nome, «R1», «R2»…), messo nel punto `dove` del fotogramma codificato; con None resta
+    dov'è e cambiano solo le misure. Restituisce il nome."""
+    nome = nome.strip() or nome_libero(analisi)
+    if any(r.nome == nome for r in riferimenti(analisi, piano)):
+        scrivi_riferimento(analisi, piano, nome, x=x, y=y, controllo=controllo)
+    else:
+        aggiungi_riferimento(analisi, piano, nome, x, y, controllo)
+    if dove is not None:
+        metti_riferimento(analisi, nome, *dove)
+    return nome
+
+
 def prossimo_da_mettere(analisi: Analisi, piano: Piano) -> str | None:
     """Il primo riferimento del piano che in questa camera non è ancora sul video."""
     return next((r.nome for r in riferimenti(analisi, piano) if not r.messo), None)
@@ -194,7 +228,10 @@ def stato_del_piano(analisi: Analisi, piano: Piano) -> tuple[bool, str]:
     if not righe:
         return False, "non calibrato"
     if analisi.calibrazione(piano) is not None:
-        return True, analisi.stato_calibrazione(piano)
+        stato = analisi.stato_calibrazione(piano)
+        if piano is Piano.TERRENO and z_al_contrario(analisi):
+            stato += " · " + Z_AL_CONTRARIO
+        return True, stato
     mancano = [r.nome for r in righe if not r.messo]
     if mancano:
         return False, "da mettere sul video: " + ", ".join(mancano)
@@ -203,6 +240,19 @@ def stato_del_piano(analisi: Analisi, piano: Piano) -> tuple[bool, str]:
         quanti = f"{usati} riferimento" if usati == 1 else f"{usati} riferimenti"
         return False, f"servono almeno {PER_CALCOLARE} riferimenti non di controllo: per ora {quanti}"
     return False, analisi.stato_calibrazione(piano)
+
+
+Z_AL_CONTRARIO = "la z va al contrario: in più è verso la destra dell'atleta"
+
+
+def z_al_contrario(analisi: Analisi) -> bool:
+    """Le z scritte nei riferimenti del terreno crescono verso la sinistra dell'atleta. Si vede dal terreno
+    stesso, che la camera guarda dall'alto. Nella pianta e nella camera nello spazio il programma le gira da
+    sé; il coach lo sa e, se vuole, le riscrive."""
+    terreno = analisi.calibrazione(Piano.TERRENO)
+    if terreno is None:
+        return False
+    return segno_del_terreno(terreno, analisi.video.larghezza, analisi.video.altezza) < 0
 
 
 def conto(analisi: Analisi, piano: Piano) -> str:
@@ -320,16 +370,17 @@ def _campo(suggerimento: str) -> QLineEdit:
 class _Riga(QWidget):
     """Un riferimento: il segno, il nome, le misure, se è di controllo, e dove sta."""
 
-    def __init__(self, nome: str) -> None:
+    def __init__(self, nome: str, piano: Piano = Piano.MOTO) -> None:
         super().__init__()
         self.nome = nome
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.segno = QLabel()
         self.segno.setFixedWidth(LARGHEZZE["segno"])
         self.etichetta = QLabel(f"<b>{escape(nome)}</b>")
-        self.x, self.y = _campo("x"), _campo("y")
+        terreno = piano is Piano.TERRENO
+        self.x, self.y = _campo("x"), _campo("z" if terreno else "y")
         self.x.setToolTip(f"x di {nome}, in metri")
-        self.y.setToolTip(f"y di {nome}, in metri")
+        self.y.setToolTip(f"z di {nome}, in metri" if terreno else f"y di {nome}, in metri")
         self.controllo = QCheckBox()
         self.controllo.setFixedWidth(LARGHEZZE["controllo"])
         self.controllo.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -338,8 +389,9 @@ class _Riga(QWidget):
         )
         self.dove = QLabel()
         self.dove.setFixedWidth(LARGHEZZE["azione"])  # al posto del pulsante, della stessa larghezza
+        self.dove.setWordWrap(True)
         self.dove.setProperty("ruolo", "tenue")
-        self.metti = QPushButton("Metti sul video")
+        self.metti = QPushButton("Metti")
         self.metti.setFixedWidth(LARGHEZZE["azione"])
         self.metti.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.metti.setToolTip(f"Poi un clic sul video, sul segno di {nome}")
@@ -373,10 +425,10 @@ class _Riga(QWidget):
         self.controllo.blockSignals(True)
         self.controllo.setChecked(riferimento.controllo)
         self.controllo.blockSignals(False)
-        self.dove.setText("clic sul video…")
+        self.dove.setText("<small>clic sul video…</small>")
         self.dove.setVisible(in_mano)
         self.metti.setVisible(not in_mano)
-        self.metti.setText("Metti di nuovo" if riferimento.messo else "Metti sul video")
+        self.metti.setText("Sposta" if riferimento.messo else "Metti")  # come i sensori nella scheda Vettori
         stato = "in_mano" if in_mano else "messo" if riferimento.messo else "da_mettere"
         if self.property("stato") != stato:
             self.setProperty("stato", stato)
@@ -396,7 +448,7 @@ class SchedaPiani(QWidget):
         """Il riferimento che il prossimo clic sul video metterà (lo dice la finestra)."""
         self.al_cambio: Callable[[], None] | None = None
         self.al_prendi: Callable[[str | None], None] | None = None
-        """«Metti sul video»: la finestra prende in mano il riferimento (None: lo lascia)."""
+        """«Metti»: la finestra prende in mano il riferimento (None: lo lascia)."""
         self.al_profilo: Callable[[], None] | None = None
         self.al_camera: Callable[[str], None] | None = None
         self.al_griglia: Callable[[bool], None] | None = None
@@ -413,7 +465,7 @@ class SchedaPiani(QWidget):
         # La camera: con più camere si sceglie qui su quale lavorare.
         riga = QHBoxLayout()
         etichetta = QLabel("Camera")
-        etichetta.setFixedWidth(104)
+        etichetta.setFixedWidth(LARGHEZZA_ETICHETTA)
         riga.addWidget(etichetta)
         self.scelta_camera = QComboBox()
         self.scelta_camera.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -425,7 +477,7 @@ class SchedaPiani(QWidget):
 
         riga = QHBoxLayout()
         etichetta = QLabel("Verso di corsa")
-        etichetta.setFixedWidth(104)
+        etichetta.setFixedWidth(LARGHEZZA_ETICHETTA)
         riga.addWidget(etichetta)
         self.gruppo_verso = QButtonGroup(self)
         self.pulsanti_verso: dict[Verso, QPushButton] = {}
@@ -446,7 +498,7 @@ class SchedaPiani(QWidget):
 
         riga = QHBoxLayout()
         etichetta = QLabel("Profilo ottico")
-        etichetta.setFixedWidth(104)
+        etichetta.setFixedWidth(LARGHEZZA_ETICHETTA)
         riga.addWidget(etichetta)
         self.testo_profilo = QLabel()
         self.testo_profilo.setWordWrap(True)
@@ -490,11 +542,13 @@ class SchedaPiani(QWidget):
         intestazione.setContentsMargins(6, 4, 2, 0)
         intestazione.setSpacing(6)
         for testo, larghezza in (
-            ("", LARGHEZZE["segno"]), ("riferimento", 0), ("x (m)", LARGHEZZE["misura"]),
+            ("", LARGHEZZE["segno"]), ("nome", 0), ("x (m)", LARGHEZZE["misura"]),
             ("y (m)", LARGHEZZE["misura"]), ("contr.", LARGHEZZE["controllo"]),
             ("", LARGHEZZE["azione"] + 6 + LARGHEZZE["togli"]),
         ):  # fmt: skip
             parola = QLabel(f"<small>{testo}</small>")
+            if testo == "y (m)":
+                self.testa_seconda = parola  # «z (m)» sul terreno
             parola.setProperty("ruolo", "tenue")
             if larghezza:
                 parola.setFixedWidth(larghezza)
@@ -511,7 +565,7 @@ class SchedaPiani(QWidget):
         nuovo.setContentsMargins(6, 6, 2, 0)
         nuovo.setSpacing(6)
         self.nome_nuovo = QLineEdit()
-        self.nome_nuovo.setFixedWidth(64)
+        self.nome_nuovo.setFixedWidth(LARGHEZZE["misura"])
         self.nome_nuovo.setToolTip("Il nome del riferimento nuovo: se lo lasci vuoto, quello in grigio")
         nuovo.addWidget(self.nome_nuovo)
         nuovo.addStretch(1)
@@ -525,7 +579,7 @@ class SchedaPiani(QWidget):
         self.controllo_nuovo.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.controllo_nuovo.setToolTip("Di controllo: non entra nel calcolo, e dice di quanto sbaglia")
         nuovo.addWidget(self.controllo_nuovo)
-        self.aggiungi = QPushButton("+ Metti sul video")
+        self.aggiungi = QPushButton("+ Metti")
         self.aggiungi.setFixedWidth(LARGHEZZE["azione"] + 6 + LARGHEZZE["togli"])
         self.aggiungi.setProperty("tipo", "primario")
         self.aggiungi.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -657,10 +711,16 @@ class SchedaPiani(QWidget):
             if len(righe) >= SENZA_CONTROLLO
             else (f" Ne servono {SENZA_CONTROLLO}, oppure {PER_CALCOLARE} e uno di controllo.")
         )
+        terreno = self.piano is Piano.TERRENO
+        self.testa_seconda.setText("<small>z (m)</small>" if terreno else "<small>y (m)</small>")
+        self.y_nuovo.setPlaceholderText("z" if terreno else "y")
+        self.y_nuovo.setToolTip(
+            "z del riferimento nuovo, in metri" if terreno else "y del riferimento nuovo, in metri"
+        )
         self.aiuto.setText(
             f"<small>{escape(AIUTO_PIANO[self.piano])}{escape(quanti)} Scrivi le misure, poi "
-            "«Metti sul video» e un clic sul segno. Messo, un riferimento si sposta trascinandolo, con la "
-            "lente.</small>"
+            "«Metti» e un clic sul segno; oppure un clic destro sul segno, sul video. Messo, un "
+            "riferimento si sposta trascinandolo, con la lente.</small>"
         )
 
     def _ricostruisci(self, righe: list[RiferimentoDelPiano]) -> None:
@@ -670,7 +730,7 @@ class SchedaPiani(QWidget):
             vecchia.deleteLater()
         self._righe = {}
         for riferimento in righe:
-            riga = _Riga(riferimento.nome)
+            riga = _Riga(riferimento.nome, self.piano)
             nome = riferimento.nome
             riga.x.editingFinished.connect(lambda nome=nome: self._scritto(nome, "x"))
             riga.y.editingFinished.connect(lambda nome=nome: self._scritto(nome, "y"))
@@ -719,12 +779,16 @@ class SchedaPiani(QWidget):
         self._cambiato()
 
     def _aggiungi(self) -> None:
-        """«+ Metti sul video»: il riferimento nuovo con le sue misure, poi in mano per il clic."""
+        """«+ Metti»: il riferimento nuovo con le sue misure, poi in mano per il clic."""
         if self.analisi is None:
             return
         x, y = _numero(self.x_nuovo.text()), _numero(self.y_nuovo.text())
         if x is None or y is None:
-            self._di("Prima scrivi le misure del riferimento nuovo, x e y in metri")
+            self._di(
+                "Prima scrivi le misure del riferimento nuovo, x e z in metri"
+                if self.piano is Piano.TERRENO
+                else "Prima scrivi le misure del riferimento nuovo, x e y in metri"
+            )
             (self.x_nuovo if x is None else self.y_nuovo).setFocus()
             return
         nome = self.nome_nuovo.text().strip() or nome_libero(self.analisi)

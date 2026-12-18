@@ -10,15 +10,17 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QSettings, Qt
+from PySide6.QtCore import QPointF, QSettings, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from tva_app.controllo import Analisi
 from tva_app.finestra import Finestra
 from tva_app.piani import (
+    Z_AL_CONTRARIO,
     aggiungi_riferimento,
     conto,
+    metti_qui,
     metti_riferimento,
     nome_libero,
     posizione_della_camera,
@@ -29,7 +31,9 @@ from tva_app.piani import (
     stato_del_piano,
     stato_della_prospettiva,
     togli_riferimento,
+    z_al_contrario,
 )
+from tva_app.riferimento_qui import INGRANDIMENTO_DELLA_LENTE
 from tva_app.vista import RAGGIO_LENTE_OGGETTO, SCARTO_LENTE_OGGETTO
 from tva_core import Piano, ProfiloOttico, Provenienza, Valore, Verso, applica_omografia
 from tva_core.disegni import TipoDisegno
@@ -144,6 +148,23 @@ def test_la_scena_e_pronta_con_il_piano_della_corsa_e_la_camera_dice_dove_sta(an
     assert stato_della_prospettiva(analisi).corretta  # la camera del profilo vale anche per la prospettiva
 
 
+TERRA = {"T1": (0.0, -1.0), "T2": (4.0, -1.0), "T3": (0.0, 1.0), "T4": (4.0, 1.0), "T5": (2.0, 0.0)}
+"""Segni a terra (x, z), di qua e di là dalla linea di corsa: la z in più verso la destra dell'atleta, che
+qui è dalla parte della camera."""
+
+
+@pytest.mark.parametrize("girata", [False, True], ids=["come la regola", "al contrario"])
+def test_sul_terreno_la_seconda_misura_e_la_z_e_il_programma_dice_se_va_al_contrario(analisi, girata):
+    """Gli assi dell'ISB (scelta dell'utente del 15/12/2026): sul terreno x e z, con la z verso la destra
+    dell'atleta. Se il coach la misura al contrario, il terreno stesso lo dice."""
+    for nome, (x, z) in TERRA.items():
+        aggiungi_riferimento(analisi, Piano.TERRENO, nome, x, -z if girata else z)
+        metti_riferimento(analisi, nome, *_vista_dalla_camera([(x, 0.0, z)])[0])
+    pronto, stato = stato_del_piano(analisi, Piano.TERRENO)
+    assert pronto and z_al_contrario(analisi) is girata
+    assert (Z_AL_CONTRARIO in stato) is girata
+
+
 # --------------------------------------------------------------------------- la prospettiva
 
 
@@ -216,6 +237,23 @@ def test_la_correzione_vale_per_i_punti_del_corpo_e_non_per_la_scena(analisi):
         TipoDisegno.DISTANZA, [_px(0, 0), tuple(piede)], [None, "caviglia dx"]
     )
     assert libero.valore != pytest.approx(agganciato.valore, abs=1e-4)
+
+
+def test_dal_clic_destro_un_riferimento_si_scrive_e_si_mette_in_un_colpo(analisi):
+    moto = Piano.MOTO
+    assert metti_qui(analisi, moto, "  ", 0, 0, False, _px(0, 0)) == "R1"  # senza nome, il primo libero
+    (r1,) = riferimenti(analisi, moto)
+    assert (r1.x, r1.y, r1.controllo) == (0, 0, False) and r1.posto == pytest.approx(_px(0, 0))
+    aggiungi_riferimento(analisi, moto, "A2", 0, 2)  # scritto nel pannello, non ancora sul video
+    assert metti_qui(analisi, moto, "A2", 0, 2.1, True, _px(0, 2)) == "A2"
+    a2 = riferimenti(analisi, moto)[1]
+    assert (a2.x, a2.y, a2.controllo) == (0, 2.1, True) and a2.posto == pytest.approx(_px(0, 2))
+    metti_qui(analisi, moto, "A2", 0, 2, False, None)  # sul riferimento stesso: solo le misure
+    a2 = riferimenti(analisi, moto)[1]
+    assert (a2.y, a2.controllo) == (2, False) and a2.posto == pytest.approx(_px(0, 2))
+    with pytest.raises(ValueError, match="un altro punto"):
+        metti_qui(analisi, moto, "anca dx", 1, 1, False, _px(1, 1))
+    assert [r.nome for r in riferimenti(analisi, moto)] == ["R1", "A2"]
 
 
 # --------------------------------------------------------------------------- nella finestra
@@ -296,7 +334,7 @@ def test_nel_passo_scena_un_riferimento_si_scrive_e_si_mette_con_un_clic(finestr
     assert r1.messo and r1.posto == pytest.approx(_px(0, 0), abs=1.0)
     assert [p.punto for p in analisi.punti_nel_frame()] == ["R1"]  # il riferimento, e nessun punto del corpo
 
-    # Gli altri scritti insieme: «Metti sul video» sul primo, e poi si prendono in mano uno dopo l'altro.
+    # Gli altri scritti insieme: «Metti» sul primo, e poi si prendono in mano uno dopo l'altro.
     for nome, (x, y) in list(SEGNI.items())[1:]:
         aggiungi_riferimento(analisi, Piano.MOTO, nome, x, y, controllo=nome == "C")
     finestra._aggiorna()
@@ -330,6 +368,8 @@ def test_nel_passo_scena_un_riferimento_si_scrive_e_si_mette_con_un_clic(finestr
     assert vista.riferimento_in_mano is None
     piani.pulsanti_piano[Piano.TERRENO].click()
     assert piani.titolo.text() == "<b>Terreno</b>" and piani._righe == {} and piani.conto.text() == "NESSUNO"
+    assert piani.testa_seconda.text() == "<small>z (m)</small>" and piani.y_nuovo.placeholderText() == "z"
+    assert "z: di traverso, in più verso la destra" in piani.aiuto.text()
 
 
 def test_un_riferimento_si_trascina_con_la_lente_e_si_annulla(finestra):
@@ -403,3 +443,137 @@ def test_la_riga_della_prospettiva_dice_che_cosa_fare_e_porta_dove_si_fa(finestr
     assert "✓ corretta" in testo and "Lato vicino alla camera" in testo
     assert not piani.calibra_terreno.isVisible() and not piani.scrivi_ripresa.isVisible()
     assert "a 6,5 m dalla corsa, alta 1,20 m, dalla ripresa" in piani.testo_camera.text()
+
+
+def _clic_destro(finestra, x, y):
+    QTest.mouseClick(finestra.vista, Qt.MouseButton.RightButton, pos=_schermo(finestra, x, y).toPoint())
+    QApplication.processEvents()
+
+
+def test_un_clic_destro_sul_video_apre_la_scheda_e_il_riferimento_si_mette_li(finestra):
+    vista, analisi, scheda = finestra.vista, finestra.analisi, finestra.scheda_riferimento
+    aggiungi_riferimento(analisi, Piano.MOTO, "A0", 0, 0)
+    metti_riferimento(analisi, "A0", *_px(0, 0))
+    aggiungi_riferimento(analisi, Piano.MOTO, "A2", 0, 2)
+    finestra._aggiorna()
+    assert not scheda.isVisible()
+
+    # Sul segno di A2, scritto e non ancora messo: la scheda lo propone con le sue misure, Invio lo mette.
+    _clic_destro(finestra, *_px(0, 2))
+    assert scheda.isVisible() and scheda.nome.currentText() == "A2"
+    assert (scheda.x.text(), scheda.y.text()) == ("0.00", "2.00") and scheda.x.hasFocus()
+    assert "non ancora sul video" in scheda.stato.text() and scheda.metti.text() == "Metti qui ↵"
+    assert scheda.lente.pixmap() is not None and not scheda.lente.pixmap().isNull()
+    assert vista.rect().contains(scheda.geometry())
+    QTest.keyClick(scheda.x, Qt.Key.Key_Return)
+    assert not scheda.isVisible()
+    assert riferimenti(analisi, Piano.MOTO)[1].posto == pytest.approx(_px(0, 2), abs=1.0)
+    assert finestra.statusBar().currentMessage().startswith("A2 messo")
+    assert finestra.scheda_piani._righe["A2"].metti.text() == "Sposta"
+
+    # Su A0, già messo: le sue misure, «Salva», e il punto resta dov'è anche se il clic è un po' accanto.
+    vicino = _schermo(finestra, *_px(0, 0)) + QPointF(3, -2)
+    QTest.mouseClick(vista, Qt.MouseButton.RightButton, pos=vicino.toPoint())
+    assert scheda.nome.currentText() == "A0" and scheda.metti.text() == "Salva ↵" and scheda.togli.isVisible()
+    _scrivi(scheda.y, "0,1")
+    (a0, _a2) = riferimenti(analisi, Piano.MOTO)
+    assert a0.y == pytest.approx(0.1) and a0.posto == pytest.approx(_px(0, 0), abs=0.01)
+    assert finestra.statusBar().currentMessage().startswith("A0: misure scritte")
+
+    # Un punto vuoto: un riferimento nuovo. Senza misure non si mette; il terreno chiede la z.
+    finestra._registra_storia()
+    _clic_destro(finestra, *_px(1, 1))
+    assert scheda.nome.currentText() == "" and scheda.nome.lineEdit().placeholderText() == "R1"
+    assert scheda.x.text() == "" and "nuovo del piano della corsa" in scheda.stato.text()
+    QTest.keyClick(scheda.x, Qt.Key.Key_Return)
+    assert scheda.isVisible() and "Scrivi le misure, x e y" in scheda.errore.text()
+    scheda.pulsanti_piano[Piano.TERRENO].click()
+    assert scheda.nome_seconda.text() == "z" and "z verso la destra" in scheda.unita.text()
+    scheda.pulsanti_piano[Piano.MOTO].click()
+    QTest.keyClicks(scheda.x, "1")
+    QTest.keyClick(scheda.x, Qt.Key.Key_Tab)
+    QTest.keyClicks(scheda.y, "1")
+    QTest.keyClick(scheda.y, Qt.Key.Key_Return)
+    assert [r.nome for r in riferimenti(analisi, Piano.MOTO)] == ["A0", "A2", "R1"]
+    assert riferimenti(analisi, Piano.MOTO)[2].posto == pytest.approx(_px(1, 1), abs=1.0)
+    finestra._registra_storia()
+    finestra._annulla()  # le misure e il clic sono un passo solo
+    assert [r.nome for r in riferimenti(finestra.analisi, Piano.MOTO)] == ["A0", "A2"]
+
+
+def test_la_scheda_del_clic_destro_si_chiude_toglie_e_non_si_apre_trascinando(finestra):
+    vista, analisi, scheda = finestra.vista, finestra.analisi, finestra.scheda_riferimento
+    piani = finestra.scheda_piani
+    for nome, (x, y) in (("A0", (0, 0)), ("A2", (0, 2))):
+        aggiungi_riferimento(analisi, Piano.MOTO, nome, x, y)
+    metti_riferimento(analisi, "A0", *_px(0, 0))
+    finestra._aggiorna()
+
+    # Trascinare con il destro sposta il video: non apre niente.
+    da = _schermo(finestra, *_px(1, 1))
+    QTest.mousePress(vista, Qt.MouseButton.RightButton, pos=da.toPoint())
+    QTest.mouseMove(vista, (da + QPointF(30, 10)).toPoint())
+    QTest.mouseRelease(vista, Qt.MouseButton.RightButton, pos=(da + QPointF(30, 10)).toPoint())
+    assert not scheda.isVisible()
+
+    # Con un riferimento in mano, il clic destro lo lascia e la scheda lo propone.
+    QTest.mouseClick(piani._righe["A2"].metti, Qt.MouseButton.LeftButton)
+    assert vista.riferimento_in_mano == "A2"
+    _clic_destro(finestra, *_px(1, 1))
+    assert vista.riferimento_in_mano is None and scheda.nome.currentText() == "A2"
+    QTest.keyClick(scheda.x, Qt.Key.Key_Up)  # i tasti restano nella scheda: il frame non cambia
+    assert analisi.indice == 0
+    QTest.keyClick(scheda.x, Qt.Key.Key_Escape)
+    assert not scheda.isVisible() and not riferimenti(analisi, Piano.MOTO)[1].messo
+
+    # Un clic sinistro sul video la chiude, e basta.
+    _clic_destro(finestra, *_px(1, 1))
+    QTest.mouseClick(vista, Qt.MouseButton.LeftButton, pos=_schermo(finestra, *_px(0, 0)).toPoint())
+    assert not scheda.isVisible() and vista._preso is None
+
+    # «Togli» toglie il riferimento dal piano, come × nel pannello.
+    _clic_destro(finestra, *_px(0, 0))
+    assert scheda.nome.currentText() == "A0"
+    QTest.mouseClick(scheda.togli, Qt.MouseButton.LeftButton)
+    assert not scheda.isVisible() and [r.nome for r in riferimenti(analisi, Piano.MOTO)] == ["A2"]
+    assert "A0 tolto dai riferimenti del piano della corsa" in finestra.statusBar().currentMessage()
+
+    # Fuori dal passo Scena il clic destro non apre niente.
+    _clic_destro(finestra, *_px(1, 1))
+    assert scheda.isVisible()
+    finestra._scegli_passo("segna")
+    assert not scheda.isVisible()
+    _clic_destro(finestra, *_px(1, 1))
+    assert not scheda.isVisible()
+
+
+def test_nella_scheda_del_clic_destro_il_punto_si_affina_con_la_lente_e_con_alt(finestra):
+    vista, analisi, scheda = finestra.vista, finestra.analisi, finestra.scheda_riferimento
+    aggiungi_riferimento(analisi, Piano.MOTO, "A0", 0, 0)
+    metti_riferimento(analisi, "A0", *_px(0, 0))
+    finestra._aggiorna()
+    punto_scelto = analisi.punto_corrente
+    scala = vista._adattamento().scala
+
+    # Su A0 già messo, un clic nella lente sposta il punto: allora «Salva» diventa «Metti qui».
+    _clic_destro(finestra, *_px(0, 0))
+    assert scheda.metti.text() == "Salva ↵"
+    prima = scheda.dove
+    centro = scheda.lente.width() / 2
+    in_lente = QPointF(centro + 2 * scala * INGRANDIMENTO_DELLA_LENTE, centro)  # 2 pixel del video a destra
+    QTest.mouseClick(scheda.lente, Qt.MouseButton.LeftButton, pos=in_lente.toPoint())
+    assert scheda.dove[0] - prima[0] == pytest.approx(2, abs=0.3)
+    assert scheda.dove[1] == pytest.approx(prima[1])
+    assert scheda.metti.text() == "Metti qui ↵" and "si sposta qui" in scheda.stato.text()
+
+    # Alt e una freccia: un pixel del video per volta. Le frecce restano nella scheda.
+    dopo_la_lente = scheda.dove
+    QTest.keyClick(scheda.x, Qt.Key.Key_Up, Qt.KeyboardModifier.AltModifier)
+    QTest.keyClick(scheda.x, Qt.Key.Key_Left, Qt.KeyboardModifier.AltModifier)
+    assert scheda.dove == pytest.approx((dopo_la_lente[0] - 1, dopo_la_lente[1] - 1), abs=0.01)
+    QTest.keyClick(scheda.x, Qt.Key.Key_Down)
+    assert analisi.punto_corrente == punto_scelto and analisi.indice == 0
+    QTest.keyClick(scheda.x, Qt.Key.Key_Return)
+    (a0,) = riferimenti(analisi, Piano.MOTO)
+    assert a0.posto == pytest.approx((dopo_la_lente[0] - 1, dopo_la_lente[1] - 1), abs=0.01)
+    assert finestra.statusBar().currentMessage().startswith("A0 messo")

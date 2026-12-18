@@ -273,7 +273,7 @@ QSplitter::handle:vertical {{ height: 3px; background: {FONDO}; }}
 
 QTabWidget::pane {{ border: 0; border-top: 1px solid {BORDO}; }}
 QTabBar::tab {{
-    background: transparent; color: {TESTO_TENUE}; padding: 7px 9px; border: 0;
+    background: transparent; color: {TESTO_TENUE}; padding: 7px 6px; border: 0;
     border-bottom: 2px solid transparent;
 }}
 QTabBar::tab:hover {{ color: {TESTO}; }}

@@ -213,6 +213,7 @@ class SceltaMuscoli(QFrame):
         del_tipo = QHBoxLayout()
         self.del_tipo = QLabel()
         self.del_tipo.setTextFormat(Qt.TextFormat.RichText)
+        self.del_tipo.setWordWrap(True)
         del_tipo.addWidget(self.del_tipo, 1)
         self.cambia_lista = QPushButton("Cambia la lista del tipo…")
         self.cambia_lista.setFocusPolicy(Qt.FocusPolicy.NoFocus)

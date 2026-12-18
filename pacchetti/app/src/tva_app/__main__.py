@@ -25,8 +25,8 @@ from tva_io import e_registrazione_lab
 ICONA = Path(__file__).parent / "risorse" / "tekna-videoanalisi.svg"
 ICONA_PICCOLA = ICONA.with_name(
     "tekna-videoanalisi-piccola.svg"
-)  # fino a 24 punti TEKNA non si legge: solo Lab
-MISURE_PICCOLE, MISURE_GRANDI = (16, 20, 24), (32, 40, 48, 64, 128, 256)
+)  # sotto i 64 px TEKNA non si legge: solo Lab
+MISURE_PICCOLE, MISURE_GRANDI = (16, 20, 24, 32, 40, 48), (64, 128, 256)
 NOME_LANCIATORE = "tekna-lab" if getattr(sys, "frozen", False) else "tekna-videoanalisi"
 """Il nome del file .desktop della voce di menu (strumenti/installa-menu.sh): il pannello del
 desktop associa la finestra alla sua voce, con la stessa icona."""
@@ -37,7 +37,7 @@ TRADUZIONE_DI_QT = "traduzione_di_qt"
 
 
 def icona() -> QIcon:
-    """L'icona del programma: TEKNA sopra Lab, e solo Lab nelle misure piccole."""
+    """L'icona del programma: TEKNA sopra Lab da 64 px in su, e solo Lab sotto."""
     insieme = QIcon()
     for disegno, misure in ((ICONA_PICCOLA, MISURE_PICCOLE), (ICONA, MISURE_GRANDI)):
         sorgente = QIcon(str(disegno))

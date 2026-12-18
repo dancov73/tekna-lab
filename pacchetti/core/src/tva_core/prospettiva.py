@@ -96,11 +96,12 @@ class CameraDaiDuePiani:
     motivo: str = ""
     """Perché la camera non c'è; vuoto se c'è."""
     segno_traverso: int = 0
-    """+1 se la y del terreno cresce verso +z (la destra di chi corre verso +x), −1 se verso −z."""
+    """+1 se la z scritta nei riferimenti del terreno cresce verso +z (la destra di chi corre verso +x: la
+    regola), −1 se il coach l'ha misurata al contrario. Il programma la gira da sé."""
     terreno_y_m: float = float("nan")
     """Dove sta il terreno sul piano della corsa: vicino a 0 se i due piani vanno d'accordo."""
     zero_traverso_z_m: float = float("nan")
-    """Dove cade, in z, lo zero delle y del terreno (0: sulla linea di corsa)."""
+    """Dove cade, in z, lo zero delle z del terreno (0: sulla linea di corsa)."""
     zero_avanti_x_m: float = float("nan")
     """Di quanto lo zero delle x del terreno è spostato da quello del piano della corsa."""
     focale_stimata: bool = False
@@ -117,7 +118,7 @@ def _proietta(fx, fy, cx, cy, rotazione, traslazione, punti):
 
 def _focale_chiusa(omografie: list[np.ndarray], cx: float, cy: float) -> float | None:
     """La focale (fx = fy, centro noto) dal conto chiuso di Zhang sulle omografie piano → pixel, più
-    l'ortogonalità fra la y del piano della corsa e il traverso del terreno. None se non viene."""
+    l'ortogonalità fra la y del piano della corsa e la z del terreno. None se non viene."""
     sposta = np.array([[1.0, 0.0, -cx], [0.0, 1.0, -cy], [0.0, 0.0, 1.0]])
     colonne = []
     a, b = [], []
@@ -128,7 +129,7 @@ def _focale_chiusa(omografie: list[np.ndarray], cx: float, cy: float) -> float |
         colonne.append((h1, h2))
         a += [h1[0] * h2[0] + h1[1] * h2[1], h1[0] ** 2 + h1[1] ** 2 - h2[0] ** 2 - h2[1] ** 2]
         b += [h1[2] * h2[2], h1[2] ** 2 - h2[2] ** 2]
-    if len(colonne) == 2:  # y del piano della corsa ⟂ traverso del terreno
+    if len(colonne) == 2:  # y del piano della corsa ⟂ z del terreno
         (_m1, m2), (_t1, t2) = colonne
         a.append(m2[0] * t2[0] + m2[1] * t2[1])
         b.append(m2[2] * t2[2])
@@ -152,9 +153,9 @@ def _lm(
     piano_m, pixel_m, piano_t, pixel_t, segno, rotazione, traslazione, fx, fy, cx, cy, scarti_0, stima_f: bool
 ):
     """Levenberg-Marquardt con lo smorzamento sulla diagonale (Marquardt 1963) sui numeri della posa, la
-    focale
-    (in log) e gli scarti fra gli zeri dei due piani. La y dello zero del terreno resta libera: si controlla
-    dopo (tenerla a 0 con i due piani in disaccordo sposterebbe la camera di decine di centimetri)."""
+    focale (in log) e gli scarti fra gli zeri dei due piani. La y dello zero del terreno resta libera: si
+    controlla dopo (tenerla a 0 con i due piani in disaccordo sposterebbe la camera di decine di
+    centimetri)."""
     mondo_m = np.column_stack([piano_m, np.zeros(len(piano_m))])
     aspetto = fy / fx
 
@@ -214,8 +215,7 @@ def camera_dai_due_piani(
 
     Una camera a foro (fx = fy, centro ottico nel mezzo del fotogramma `larghezza` × `altezza`) se la
     calibrazione non porta il profilo ottico: allora la focale si stima; con il profilo vale la sua. Il segno
-    del traverso del terreno si sceglie da sé (la camera sta sopra il terreno). Senza camera, con il
-    motivo, se
+    della z del terreno si sceglie da sé (la camera sta sopra il terreno). Senza camera, con il motivo, se
     manca un piano, se i conti non tornano o se i due piani non vanno d'accordo sullo zero delle y."""
     piano_m, piano_t = _riferimenti(moto), _riferimenti(terreno)
     if len(piano_m) < 4 or len(piano_t) < 4:
@@ -278,13 +278,27 @@ def camera_dai_due_piani(
 # --------------------------------------------------------------------------- dalla ripresa
 
 
+def _k_di(calibrazione: Calibrazione, larghezza: int, altezza: int) -> np.ndarray:
+    """Una matrice K buona per sapere da che parte di un piano sta la camera: quella del profilo ottico, o una
+    camera a foro con il centro nel mezzo del fotogramma (la focale non conta)."""
+    profilo = calibrazione.profilo
+    f = profilo.fx if profilo is not None else float(larghezza)
+    cx, cy = (profilo.cx, profilo.cy) if profilo is not None else (larghezza / 2.0, altezza / 2.0)
+    return _k(f, f, cx, cy)
+
+
 def lato_della_camera(moto: Calibrazione, larghezza: int, altezza: int) -> int:
     """Da che parte del piano della corsa sta la camera: +1 a +z, −1 a −z. Dall'orientamento del piano
     sull'immagine, senza bisogno della focale."""
-    profilo = moto.profilo
-    f = profilo.fx if profilo is not None else float(larghezza)
-    cx, cy = (profilo.cx, profilo.cy) if profilo is not None else (larghezza / 2.0, altezza / 2.0)
-    return _lato(moto.omografia, _k(f, f, cx, cy))
+    return _lato(moto.omografia, _k_di(moto, larghezza, altezza))
+
+
+def segno_del_terreno(terreno: Calibrazione, larghezza: int, altezza: int) -> int:
+    """+1 se la z scritta nei riferimenti del terreno cresce verso la destra di chi corre verso +x (la regola,
+    come gli assi dell'ISB), −1 se verso la sinistra. Basta il terreno: la camera sta sopra, e
+    l'orientamento del terreno sull'immagine dice da che parte va la z. È il `segno_traverso` di
+    `camera_dai_due_piani`, senza il piano della corsa."""
+    return -_lato(terreno.omografia, _k_di(terreno, larghezza, altezza))
 
 
 def centro_dalla_ripresa(

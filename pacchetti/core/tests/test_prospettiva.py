@@ -36,6 +36,7 @@ from tva_core.prospettiva import (
     camera_dai_due_piani,
     profondita,
     prospettiva_della_camera,
+    segno_del_terreno,
     verso_di_corsa,
 )
 
@@ -45,7 +46,8 @@ CENTRO_VERO = np.array([5.0, 1.15, 6.5])
 PALINE = [(x, y) for x in (3.0, 7.0) for y in (0.0, 1.0, 2.0)]
 """Due paline sul piano della corsa, con i segni a 0, 1 e 2 m."""
 SEGNI = [(3.0, 0.0), (7.0, 0.0), (3.0, 1.2), (7.0, 1.2), (5.0, -1.2)]
-"""Segni a terra: lungo la linea della corsa e di traverso (y del terreno lontano dalla camera)."""
+"""Segni a terra (x, z): lungo la linea della corsa e di traverso. Nei test la z è quasi sempre misurata al
+contrario della regola, lontano dalla camera, che sta alla destra dell'atleta: il programma la gira da sé."""
 
 
 def _camera(pan_gradi=5.0, tilt_gradi=-3.0):
@@ -66,8 +68,8 @@ def _pixel(punti3d, rumore_px=0.0, seme=0):
 
 
 def _terreno_3d(segni, segno=-1.0, alto_m=0.0):
-    """Un segno (x, y) del terreno nello spazio: y di traverso a z = segno·y; `alto_m` sposta il terreno in su
-    (due piani in disaccordo)."""
+    """Un segno (x, z) del terreno nello spazio, con la z scritta dal coach: nello spazio a segno·z; `alto_m`
+    sposta il terreno in su (due piani in disaccordo)."""
     return np.array([[x, alto_m, segno * y] for x, y in segni])
 
 
@@ -140,11 +142,16 @@ def test_con_un_pixel_di_errore_nei_clic_la_correzione_del_corpo_cambia_di_milli
     assert np.abs(stimata - con_la_vera).max() < 0.004
 
 
-def test_il_verso_del_traverso_del_terreno_si_trova_da_solo():
-    moto, terreno = _due_piani(segno=+1.0)  # la y del terreno verso la camera
+def test_il_verso_della_z_del_terreno_si_trova_da_solo():
+    """La z del terreno va verso la destra dell'atleta, come gli assi dell'ISB; qui la camera sta alla sua
+    destra. Misurata al contrario (gli altri test) la camera torna lo stesso, e il terreno da solo lo dice."""
+    moto, terreno = _due_piani(segno=+1.0)  # la z del terreno come la regola, verso la camera
     esito = camera_dai_due_piani(moto, terreno, LARGHEZZA, ALTEZZA)
     assert esito.camera is not None and esito.segno_traverso == 1
     assert esito.camera.centro == pytest.approx(CENTRO_VERO, abs=1e-3)
+    assert segno_del_terreno(terreno, LARGHEZZA, ALTEZZA) == 1
+    _moto, al_contrario = _due_piani(segno=-1.0)
+    assert segno_del_terreno(al_contrario, LARGHEZZA, ALTEZZA) == -1
 
 
 def test_due_piani_che_non_vanno_d_accordo_sullo_zero_delle_altezze_non_danno_la_camera():

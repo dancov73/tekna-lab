@@ -354,7 +354,7 @@ def _segni_del_terreno(
         cose.append(
             CosaNellaPianta(
                 f"segno {riferimento.nome}", "segno", f"Segno {riferimento.nome}", x, z,
-                f"x {_metri(x)} m · di traverso {_metri(riferimento.y)} m",
+                f"x {_metri(x)} m · z {_metri(z)} m",
                 "✓ sul video" if riferimento.posto is not None else "da mettere sul video",
                 riferimento.posto is not None,
             )

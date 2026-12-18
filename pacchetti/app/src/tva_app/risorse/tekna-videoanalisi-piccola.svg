@@ -1,12 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- L'icona di Tekna Lab per le misure piccole, fino a 24 punti: solo Lab, perché TEKNA non si leggerebbe. Le misure
-     più grandi usano tekna-videoanalisi.svg. -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="24" height="24">
+<!-- L'icona di Tekna Lab sotto i 64 px: solo Lab, perché TEKNA non si leggerebbe. È Loghi/lab_icona_piccola_v5.svg
+     così com'è (linee guida dei loghi v2). Da 64 px in su si usa tekna-videoanalisi.svg. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="256" height="256">
   <rect width="1000" height="1000" rx="190" fill="#171717"/>
-  <g transform="translate(70 276.71) scale(0.54795)">
-  <path fill="#FF9900" d="M0 0H233V582H494V815H0Z"/>
-  <path fill="#088ADC" d="M286.5 531.5L586.5 11.5L886.5 531.5Z"/>
-  <path fill="#FFFFFF" d="M926.5 0H1159.5V815H926.5Z"/>
-  <circle fill="#088ADC" cx="1364.5" cy="553.75" r="205"/>
-  </g>
+  <g transform="translate(128.21 303.93) scale(0.431402)"><g transform="translate(0 0)"><path fill="#FF9900" d="M0 284.4H233V676H624.6V909H0Z"/><path fill="#088ADC" d="M319.5 592.8L654.1 12.8L988.7 592.8Z"/><path fill="#FFFFFF" d="M1033.4 0H1266.4V909H1033.4Z"/><circle fill="#088ADC" cx="1495" cy="680.4" r="228.6"/></g></g>
 </svg>

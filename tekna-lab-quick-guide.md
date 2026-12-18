@@ -37,7 +37,7 @@ measures the program suggests; you can change it later. Here you also choose the
 for forces.
 
 **2 Scene.** This is where pixels become meters. In the **Camera and planes** tab choose **running plane**, write the x and
-y of a reference in meters, press **+ Place on video** and click it on the video. Four references are enough; with six, or
+y of a reference in meters, press **+ Place** and click it on the video. Four references are enough; with six, or
 four and one check point, the program also tells you how large the error is. Press G to see the check grid: it must lie on
 the references. Without this step you still get times and angles in the image, not meters.
 **Save…** keeps the scene and **Load ▾** takes it from the library or from another session, so the next trial filmed from

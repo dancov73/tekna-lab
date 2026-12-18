@@ -10,8 +10,8 @@ NOME="tekna-videoanalisi"
 DESKTOP="$DATI/applications/$NOME.desktop"
 ICONA="$DATI/icons/hicolor/scalable/apps/$NOME.svg"
 RISORSE="$CARTELLA/pacchetti/app/src/tva_app/risorse"
-# Nelle misure piccole TEKNA non si legge: lì l'icona è solo Lab.
-PICCOLE="16x16 22x22 24x24"
+# Sotto i 64 px TEKNA non si legge: lì l'icona è solo Lab.
+PICCOLE="16x16 22x22 24x24 32x32 48x48"
 
 aggiorna_cache() {
     command -v update-desktop-database >/dev/null && update-desktop-database "$DATI/applications" || true

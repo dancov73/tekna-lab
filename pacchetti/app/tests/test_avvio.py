@@ -17,7 +17,7 @@ INSTALLATORE = PROGETTO / "strumenti" / "installa-menu.sh"
 
 
 def test_icona_del_programma():
-    """TEKNA sopra Lab; fino a 24 punti, dove TEKNA non si legge, solo Lab, più grande."""
+    """TEKNA sopra Lab da 64 px in su; sotto, dove TEKNA non si legge, solo Lab, più grande."""
     from PySide6.QtWidgets import QApplication
 
     _ = QApplication.instance() or QApplication([])
@@ -27,12 +27,12 @@ def test_icona_del_programma():
         disegno = insieme.pixmap(misura, misura).toImage()
         lato = disegno.width()
         assert lato >= misura and disegno.pixelColor(lato // 2, lato // 20).name() == "#171717"
-        prima = min(y for y in range(lato) for x in range(lato) if _arancione(disegno.pixelColor(x, y)))
-        assert (prima / lato < 0.33) == (misura in MISURE_PICCOLE)  # sopra la L c'è posto per TEKNA, o no
+        prima = min(y for y in range(lato) for x in range(lato) if _bianco(disegno.pixelColor(x, y)))
+        assert (prima / lato < 0.36) == (misura in MISURE_PICCOLE)  # sopra la b c'è posto per TEKNA, o no
 
 
-def _arancione(colore) -> bool:
-    return colore.alpha() > 200 and colore.red() > colore.blue() + 100
+def _bianco(colore) -> bool:
+    return colore.alpha() > 200 and min(colore.red(), colore.green(), colore.blue()) > 200
 
 
 @pytest.mark.skipif(
@@ -49,8 +49,8 @@ def test_installatore_della_voce_di_menu(tmp_path):
     assert f"Icon={NOME_LANCIATORE}" in testo and "StartupWMClass=Tekna Lab" in testo
     assert "Name=Tekna Lab" in testo
     assert (tmp_path / "icons" / "hicolor" / "scalable" / "apps" / f"{NOME_LANCIATORE}.svg").is_file()
-    piccola = tmp_path / "icons" / "hicolor" / "24x24" / "apps" / f"{NOME_LANCIATORE}.svg"
-    assert piccola.is_file()
+    piccola = tmp_path / "icons" / "hicolor" / "48x48" / "apps" / f"{NOME_LANCIATORE}.svg"
+    assert piccola.is_file() and "sotto i 64 px" in piccola.read_text(encoding="utf-8")
     assert os.access(PROGETTO / "strumenti" / "tekna-videoanalisi", os.X_OK)
 
     esito = subprocess.run([str(INSTALLATORE), "--rimuovi"], env=ambiente, capture_output=True, text=True)

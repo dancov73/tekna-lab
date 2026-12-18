@@ -22,7 +22,6 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QBrush, QColor, QFont, QFontMetricsF, QIcon, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import QTreeWidget, QTreeWidgetItem
 
-from tva_app.controllo import POSTI_DEL_RIQUADRO
 from tva_app.tema import TESTO_SPENTO, icona
 
 COLORI = {
@@ -141,6 +140,74 @@ class RigaDelRiquadro:
 
 RIGHE_DEL_RIQUADRO = 12
 """Oltre, il riquadro coprirebbe il video: le altre si contano in una riga."""
+PIXEL_DEL_NOME, PIXEL_DEL_NUMERO = 12, 17
+"""Le scritte del riquadro, a scala 1: un decimo più piccole di prima (scelta del 15/12/2026)."""
+ANGOLI_DEL_RIQUADRO = ("alto_sinistra", "alto_destra", "basso_sinistra", "basso_destra")
+"""I quattro angoli del video, nell'ordine in cui il posto «dove l'atleta non c'è» li prova."""
+
+
+def nome_breve(nome: str) -> str:
+    """Il nome di una misura nel riquadro: «ginocchio dx» per «angolo interno ginocchio dx», «tibia-piede dx»
+    per «angolo tibia-piede dx»; le altre come sono. Nella scheda Misure resta il nome intero."""
+    if nome.startswith("angolo interno "):
+        return nome.removeprefix("angolo interno ")
+    return nome.removeprefix("angolo ")
+
+
+@dataclass(frozen=True)
+class _Impaginato:
+    righe: list[RigaDelRiquadro]
+    nome_font: QFont
+    numero_font: QFont
+    riga_alta: float
+    larga_nome: float
+    larga_numero: float
+    margine: float
+    larga: float
+    alta: float
+
+
+def _impagina(pittore: QPainter, righe: Sequence[RigaDelRiquadro], scala: float) -> _Impaginato:
+    if len(righe) > RIGHE_DEL_RIQUADRO:
+        altre = len(righe) - RIGHE_DEL_RIQUADRO + 1
+        righe = [
+            *righe[: RIGHE_DEL_RIQUADRO - 1],
+            RigaDelRiquadro(f"e altre {altre}", "", QColor(0, 0, 0, 0)),
+        ]
+    nome_font, numero_font = QFont(pittore.font()), QFont(pittore.font())
+    nome_font.setPixelSize(round(PIXEL_DEL_NOME * scala))
+    numero_font.setPixelSize(round(PIXEL_DEL_NUMERO * scala))
+    numero_font.setBold(True)
+    nomi, numeri = QFontMetricsF(nome_font), QFontMetricsF(numero_font)
+    riga_alta = max(numeri.height(), nomi.height()) + 2
+    larga_nome = max(nomi.horizontalAdvance(r.nome) for r in righe)
+    larga_numero = max(numeri.horizontalAdvance(r.valore) for r in righe)
+    m = 11 * scala
+    larga = m + 20 * scala + larga_nome + 13 * scala + larga_numero + m
+    alta = 9 * scala + riga_alta * len(righe) + 7 * scala
+    return _Impaginato(
+        list(righe), nome_font, numero_font, riga_alta, larga_nome, larga_numero, m, larga, alta
+    )
+
+
+def rettangolo_del_riquadro(
+    pittore: QPainter,
+    visibile: QRectF,
+    righe: Sequence[RigaDelRiquadro],
+    posto: str,
+    scala: float = 1.0,
+    sotto: float = 0.0,
+) -> QRectF:
+    """Dove starebbe il riquadro in quell'angolo (`posto`, uno di ANGOLI_DEL_RIQUADRO)."""
+    pagina = _impagina(pittore, righe, scala)
+    return _rettangolo(visibile, posto, pagina, sotto)
+
+
+def _rettangolo(visibile: QRectF, posto: str, pagina: _Impaginato, sotto: float) -> QRectF:
+    m = pagina.margine
+    x = visibile.left() + m if posto.endswith("sinistra") else visibile.right() - m - pagina.larga
+    y = visibile.top() + m if posto.startswith("alto") else visibile.bottom() - m - pagina.alta - sotto
+    return QRectF(x, y, pagina.larga, pagina.alta)
 
 
 def disegna_riquadro(
@@ -152,45 +219,33 @@ def disegna_riquadro(
     sotto: float = 0.0,
 ) -> None:
     """Il riquadro con i numeri grandi degli angoli accesi, in un angolo della parte visibile del video; in
-    basso, `sotto` pixel più su (per non coprire quello che c'è sul fondo)."""
-    if not righe or posto not in POSTI_DEL_RIQUADRO or posto == "spento":
+    basso, `sotto` pixel più su (per non coprire quello che c'è sul fondo). `posto` è uno dei quattro angoli:
+    il posto «dove l'atleta non c'è» lo sceglie la vista."""
+    if not righe or posto not in ANGOLI_DEL_RIQUADRO:
         return
-    if len(righe) > RIGHE_DEL_RIQUADRO:
-        altre = len(righe) - RIGHE_DEL_RIQUADRO + 1
-        righe = [
-            *righe[: RIGHE_DEL_RIQUADRO - 1],
-            RigaDelRiquadro(f"e altre {altre}", "", QColor(0, 0, 0, 0)),
-        ]
+    pagina = _impagina(pittore, righe, scala)
+    s, m, riga_alta = scala, pagina.margine, pagina.riga_alta
+    rettangolo = _rettangolo(visibile, posto, pagina, sotto)
+    x, y, larga = rettangolo.x(), rettangolo.y(), rettangolo.width()
     pittore.save()
-    nome_font, numero_font = QFont(pittore.font()), QFont(pittore.font())
-    nome_font.setPixelSize(round(13 * scala))
-    numero_font.setPixelSize(round(19 * scala))
-    numero_font.setBold(True)
-    nomi, numeri = QFontMetricsF(nome_font), QFontMetricsF(numero_font)
-    riga_alta = max(numeri.height(), nomi.height()) + 2
-    larga_nome = max(nomi.horizontalAdvance(r.nome) for r in righe)
-    larga_numero = max(numeri.horizontalAdvance(r.valore) for r in righe)
-    m = 12 * scala
-    larga = m + 22 * scala + larga_nome + 14 * scala + larga_numero + m
-    alta = 10 * scala + riga_alta * len(righe) + 8 * scala
-    x = visibile.left() + m if posto.endswith("sinistra") else visibile.right() - m - larga
-    y = visibile.top() + m if posto.startswith("alto") else visibile.bottom() - m - alta - sotto
     pittore.setPen(Qt.PenStyle.NoPen)
     pittore.setBrush(QBrush(QColor(12, 12, 12, 215)))
-    pittore.drawRoundedRect(QRectF(x, y, larga, alta), 9 * scala, 9 * scala)
-    for n, riga in enumerate(righe):
-        alto = y + 10 * scala + n * riga_alta
+    pittore.drawRoundedRect(rettangolo, 8 * s, 8 * s)
+    for n, riga in enumerate(pagina.righe):
+        alto = y + 9 * s + n * riga_alta
         pittore.setOpacity(0.55 if riga.tenuta else 1.0)
-        pittore.fillRect(QRectF(x + m, alto + riga_alta / 2 - 2 * scala, 14 * scala, 4 * scala), riga.tinta)
-        pittore.setFont(nome_font)
+        pittore.fillRect(QRectF(x + m, alto + riga_alta / 2 - 2 * s, 13 * s, 4 * s), riga.tinta)
+        pittore.setFont(pagina.nome_font)
         pittore.setPen(QPen(QColor(228, 222, 210)))
         pittore.drawText(
-            QRectF(x + m + 22 * scala, alto, larga_nome, riga_alta), Qt.AlignmentFlag.AlignVCenter, riga.nome
+            QRectF(x + m + 20 * s, alto, pagina.larga_nome, riga_alta),
+            Qt.AlignmentFlag.AlignVCenter,
+            riga.nome,
         )
-        pittore.setFont(numero_font)
+        pittore.setFont(pagina.numero_font)
         pittore.setPen(QPen(riga.tinta))
         pittore.drawText(
-            QRectF(x + larga - m - larga_numero, alto, larga_numero, riga_alta),
+            QRectF(x + larga - m - pagina.larga_numero, alto, pagina.larga_numero, riga_alta),
             Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, riga.valore,
         )  # fmt: skip
     pittore.restore()
